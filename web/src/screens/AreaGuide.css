@@ -1,0 +1,17 @@
+.area-chips { max-height: 196px; overflow-y: auto; padding: 4px 2px; }
+@media (min-width: 960px) { .area-chips { max-height: none; overflow: visible; } }
+.guide-title { font-size: var(--t-xl); }
+.tip-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.tip { display: grid; gap: 8px; padding: 14px 16px; border: 2px solid var(--ink); border-radius: 16px; background: var(--surface); }
+.tip--read { background: transparent; border-style: dashed; }
+.tip-meta { max-width: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--ink-soft); }
+.tip-conf { font-weight: 700; }
+.norm-list { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; line-height: 1.4; }
+
+.coach { background: var(--sticker); border: var(--line); border-radius: var(--r-card); box-shadow: var(--lift); }
+.coach summary { list-style: none; cursor: pointer; padding: 18px 20px; display: grid; gap: 2px; }
+.coach summary::-webkit-details-marker { display: none; }
+.coach summary h2 { display: flex; justify-content: space-between; align-items: center; }
+.coach summary h2::after { content: "+"; font-size: 1.6rem; line-height: 1; }
+.coach[open] summary h2::after { content: "−"; }
+.coach-body { padding: 0 20px 22px; }

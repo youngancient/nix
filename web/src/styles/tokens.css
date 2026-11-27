@@ -1,0 +1,41 @@
+/* Nix design tokens.
+   Direction: a renter's sticker book. Lavender paper, indigo ink, one electric violet,
+   sticker yellow for highlights. The verdict stamp is the loud thing; everything else stays calm. */
+:root {
+  --ink: #1C1548;
+  --ink-soft: #4A4370;
+  --paper: #F3F0FF;
+  --surface: #FFFFFF;
+  --pop: #5B2EFF;
+  --pop-tint: #E6DEFF;
+  --sticker: #FFD23F;
+
+  --good: #007A4B;
+  --good-tint: #D6F5E6;
+  --bad: #D1102F;
+  --bad-tint: #FFE0E5;
+  --caution: #8A5600;
+  --caution-tint: #FFF0C7;
+
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, sans-serif;
+  --font-body: "Figtree Variable", "Figtree", system-ui, sans-serif;
+
+  /* Type scale: 1.25 ratio from 17px body */
+  --t-sm: 0.875rem;
+  --t-base: 1.0625rem;
+  --t-md: 1.25rem;
+  --t-lg: 1.625rem;
+  --t-xl: 2.25rem;
+  --t-xxl: 2.875rem;
+
+  --line: 2.5px solid var(--ink);
+  --lift: 4px 4px 0 var(--ink);
+  --r-card: 22px;
+  --r-control: 14px;
+
+  --stamp-in: 220ms;
+  --press: 90ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --stamp-in: 0ms; --press: 0ms; }
+}

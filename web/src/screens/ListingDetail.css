@@ -1,0 +1,19 @@
+.verdict-head { display: grid; gap: 14px; justify-items: start; }
+.verdict-head .stamp { margin: 6px 0 4px; }
+.verdict-title { font-size: var(--t-xl); }
+.verdict-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-weight: 700; }
+.verdict-price { font: 800 var(--t-lg)/1 var(--font-display); }
+
+.flag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.flag-list li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; line-height: 1.4; }
+.mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 0.8rem; }
+.mark--bad { background: var(--bad); }
+.mark--good { background: var(--good); }
+.mark--caution { background: #E0A100; color: var(--ink); }
+
+.clean summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+.clean[open] summary { margin-bottom: 8px; }
+
+.qs-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.q-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.q-list li { display: grid; gap: 10px; justify-items: start; background: var(--surface); border: 2px solid var(--ink); border-radius: 18px 18px 18px 4px; padding: 14px 16px; }

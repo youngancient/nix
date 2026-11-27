@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <!-- Nix the owl, simplified for small sizes: thicker strokes, no feathers. -->
+  <path d="M24 30 L16 8 L42 22 Q60 16 78 22 L104 8 L96 30 Q110 52 104 80 Q94 110 60 112 Q26 110 16 80 Q10 52 24 30z" fill="#5B2EFF" stroke="#1C1548" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="42" cy="54" r="19" fill="#FFD23F" stroke="#1C1548" stroke-width="5"/>
+  <circle cx="78" cy="54" r="19" fill="#FFD23F" stroke="#1C1548" stroke-width="5"/>
+  <circle cx="42" cy="54" r="10" fill="#fff"/>
+  <circle cx="78" cy="54" r="10" fill="#fff"/>
+  <circle cx="46" cy="55" r="6" fill="#1C1548"/>
+  <circle cx="82" cy="55" r="6" fill="#1C1548"/>
+  <path d="M54 70 L66 70 L60 84z" fill="#FFD23F" stroke="#1C1548" stroke-width="4" stroke-linejoin="round"/>
+</svg>

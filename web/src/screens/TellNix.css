@@ -1,0 +1,17 @@
+.search-box { display: grid; gap: 12px; }
+.search-box .textarea { font-size: var(--t-md); border-width: 3px; box-shadow: var(--lift); }
+.search-head { position: relative; }
+.search-mascot { display: none; }
+@media (min-width: 960px) {
+  .search-mascot { display: block; width: max-content; transform: rotate(-6deg); margin-bottom: 4px; }
+  .search-head h1 { font-size: 3.5rem; }
+}
+
+/* Phones: keep the save button in reach above the tab bar while scrolling the options. */
+@media (max-width: 959px) {
+  .search-save {
+    position: sticky; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 5;
+    background: var(--paper); padding: 12px 0 4px; margin-top: -8px;
+    box-shadow: 0 -12px 16px -12px rgba(28, 21, 72, 0.25);
+  }
+}

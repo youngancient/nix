@@ -1,0 +1,11 @@
+.risk { display: grid; gap: 8px; width: 100%; max-width: 440px; }
+.risk-num { font-weight: 700; color: var(--ink-soft); }
+.risk-num span { font: 800 var(--t-xl)/1 var(--font-display); color: var(--ink); margin-right: 4px; }
+.risk-track { position: relative; display: flex; height: 16px; border: 2.5px solid var(--ink); border-radius: 999px; overflow: visible; }
+.risk-band:first-child { border-radius: 999px 0 0 999px; }
+.risk-band:nth-child(3) { border-radius: 0 999px 999px 0; }
+.risk-band--good { background: var(--good-tint); }
+.risk-band--caution { background: var(--caution-tint); border-left: 2px solid var(--ink); border-right: 2px solid var(--ink); }
+.risk-band--bad { background: var(--bad-tint); }
+.risk-marker { position: absolute; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); background: var(--ink); border: 3px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); }
+.risk-scale { display: flex; justify-content: space-between; font-size: var(--t-sm); font-weight: 700; color: var(--ink-soft); }

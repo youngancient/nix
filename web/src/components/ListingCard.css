@@ -1,0 +1,22 @@
+.ticket {
+  position: relative; display: grid; gap: 8px;
+  background: var(--surface); border: var(--line); border-radius: var(--r-card); box-shadow: var(--lift);
+  padding: 18px 20px 16px;
+  transition: transform var(--press) ease-out, box-shadow var(--press) ease-out;
+}
+/* Coloured edge repeats the verdict for a quick scan; the stamp carries the words. */
+.ticket::before { content: ""; position: absolute; left: -2.5px; top: 18px; bottom: 18px; width: 7px; border-radius: 0 6px 6px 0; background: var(--ink); }
+.ticket--worth_a_look::before { background: var(--good); }
+.ticket--caution::before { background: #E0A100; }
+.ticket--nixed::before { background: var(--bad); }
+.ticket-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ticket-where { font-weight: 700; color: var(--ink-soft); padding-top: 4px; }
+.ticket-title { font-size: var(--t-md); }
+.ticket-link { color: var(--ink); text-decoration: none; }
+.ticket-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); }
+.ticket-link:focus-visible { outline: none; }
+.ticket:has(.ticket-link:focus-visible) { outline: 3px solid var(--pop); outline-offset: 4px; }
+.ticket-price { font: 800 var(--t-lg)/1 var(--font-display); letter-spacing: -0.02em; }
+.ticket--nixed .ticket-price { text-decoration: line-through; text-decoration-thickness: 3px; text-decoration-color: var(--bad); }
+.ticket-line { line-height: 1.4; }
+.ticket--selected { background: var(--pop-tint); box-shadow: 6px 6px 0 var(--pop); transform: translateX(6px); }

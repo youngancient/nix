@@ -1,0 +1,53 @@
+.signin { max-width: 520px; margin: 0 auto; padding: 24px 20px 48px; display: grid; gap: 32px; }
+.signin > a { justify-self: start; text-decoration: none; }
+.signin-card { background: var(--surface); border: var(--line); border-radius: 28px; box-shadow: var(--lift); padding: 32px 28px; }
+.signin-card h1 { font-size: var(--t-xl); }
+.signin-card p { color: var(--ink-soft); }
+.signin-card strong { color: var(--ink); }
+@media (min-width: 960px) { .signin { padding-top: 64px; } }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--pop); text-decoration: underline; cursor: pointer; }
+.linkish:disabled { opacity: .5; cursor: default; }
+.signin-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.code-timer { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px; border: var(--line); border-radius: 999px; background: var(--surface); box-shadow: 2px 2px 0 var(--ink); transition: background-color .3s, transform .3s; }
+.code-timer-track { fill: none; stroke: var(--pop-tint); stroke-width: 5; }
+.code-timer-ring { fill: none; stroke: var(--pop); stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset .25s linear, stroke .3s; }
+.code-timer-time { font-family: var(--font-display); font-weight: 700; font-size: var(--t-md); font-variant-numeric: tabular-nums; color: var(--ink); }
+.code-timer--low { background: var(--sticker); transform: rotate(-3deg); }
+.code-timer--low .code-timer-ring { stroke: var(--ink); }
+.code-timer--low .code-timer-track { stroke: rgba(28, 21, 72, .15); }
+.code-timer--over { background: var(--bad-tint); }
+.code-timer--over .code-timer-time { color: var(--bad); }
+@media (prefers-reduced-motion: reduce) { .code-timer, .code-timer-ring { transition: none; } .code-timer--low { transform: none; } }
+.signin-owl { justify-self: start; width: max-content; }
+/* Same width at 10:00 and 9:59, so the pill never jumps lines. */
+.code-timer-time { min-width: 4.4ch; text-align: left; }
+
+/* Six code boxes on a strip, joined by little ink links that light up as you type. */
+.code-boxes { position: relative; display: flex; align-items: center; cursor: text; }
+.code-boxes-input { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; caret-color: transparent; z-index: 1; }
+.code-cell-wrap { display: flex; align-items: center; flex: 1; }
+.code-cell-wrap:first-of-type { flex: 0 0 auto; }
+.code-link { flex: 1; min-width: 4px; height: 4px; border-radius: 2px; background: var(--pop-tint); transition: background-color .15s; }
+.code-link--on { background: var(--ink); }
+.code-cell { width: 48px; height: 58px; display: grid; place-items: center; border: var(--line); border-radius: 14px; background: var(--surface); font-family: var(--font-display); font-weight: 800; font-size: var(--t-lg); color: var(--ink); transition: transform .15s, background-color .15s, box-shadow .15s; }
+.code-cell--filled { background: var(--sticker); box-shadow: 3px 3px 0 var(--ink); }
+.code-cell-wrap:nth-of-type(odd) .code-cell--filled { transform: rotate(-4deg); }
+.code-cell-wrap:nth-of-type(even) .code-cell--filled { transform: rotate(3deg); }
+.code-cell--active { box-shadow: 0 0 0 3px var(--pop); }
+.code-cell--active::after { content: ""; width: 2px; height: 26px; background: var(--pop); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.code-boxes--off .code-cell { opacity: .5; }
+@media (max-width: 400px) { .code-cell { width: 40px; height: 52px; border-radius: 12px; } }
+@media (prefers-reduced-motion: reduce) { .code-cell { transition: none; } .code-cell--filled { transform: none !important; } .code-cell--active::after { animation: none; } }
+.resend-wait { color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+/* Right code: the strip goes green, cell by cell, before the dashboard opens. */
+.code-boxes--done .code-cell { background: var(--good-tint); border-color: var(--good); color: var(--good); animation: cell-ok 380ms ease-out both; }
+.code-boxes--done .code-link { background: var(--good); }
+.code-boxes--done .code-cell-wrap:nth-of-type(2) .code-cell { animation-delay: 50ms; }
+.code-boxes--done .code-cell-wrap:nth-of-type(3) .code-cell { animation-delay: 100ms; }
+.code-boxes--done .code-cell-wrap:nth-of-type(4) .code-cell { animation-delay: 150ms; }
+.code-boxes--done .code-cell-wrap:nth-of-type(5) .code-cell { animation-delay: 200ms; }
+.code-boxes--done .code-cell-wrap:nth-of-type(6) .code-cell { animation-delay: 250ms; }
+.code-boxes--done .code-cell-wrap .code-cell--filled { transform: none; }
+@keyframes cell-ok { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .code-boxes--done .code-cell { animation: none; } }

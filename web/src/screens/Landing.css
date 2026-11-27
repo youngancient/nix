@@ -1,0 +1,121 @@
+/* Landing: same sticker-book system as the app. The live demo is the one big moment. */
+.landing { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; overflow-x: clip; }
+.l-nav { display: flex; justify-content: space-between; align-items: center; padding: 8px 0 28px; }
+.l-nav a:first-child { text-decoration: none; }
+
+/* Hero */
+.l-hero { display: grid; gap: 40px; align-items: center; padding: 12px 0 56px; }
+.l-hero-copy { display: grid; gap: 20px; justify-items: start; }
+.l-hero h1 { font-size: clamp(3rem, 9vw, 5.75rem); line-height: 0.95; letter-spacing: -0.04em; }
+.l-lede { font-size: var(--t-md); line-height: 1.45; color: var(--ink-soft); max-width: 34ch; }
+.l-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+.l-where { font-size: var(--t-sm); font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--sticker); border: 2px solid var(--ink); }
+.watcher { display: inline-block; transform: rotate(-6deg); }
+/* In the headline the mascot sits on the last line like a sticker, scaled to the type. */
+.watcher--inline { vertical-align: -0.06em; margin-left: 0.04em; transform: rotate(8deg); }
+.watcher--inline svg { width: 0.9em; height: 0.9em; }
+@media (min-width: 960px) {
+  .l-hero { grid-template-columns: 1.05fr 1fr; gap: 64px; padding-top: 32px; min-height: 640px; }
+}
+
+/* Demo board */
+.demo { position: relative; margin-top: 24px; background: var(--ink); border-radius: 30px; padding: 22px 22px 34px; box-shadow: 8px 8px 0 var(--pop); color: var(--paper); }
+.demo-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; font-weight: 700; font-size: var(--t-sm); }
+.demo-live { display: inline-flex; align-items: center; gap: 8px; }
+/* The owl's eye: the pupil follows the cursor (see DemoEye). */
+.demo-eye { position: relative; width: 16px; height: 16px; border-radius: 50%; background: var(--sticker); box-shadow: 0 0 0 2px var(--paper); flex: none; }
+.demo-eye > span { position: absolute; top: 4px; left: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); transition: transform 120ms ease-out; }
+.demo-tally { color: #B9B0EC; white-space: nowrap; }
+.demo-live { white-space: nowrap; }
+.demo-tally b { color: var(--ink); background: var(--sticker); border-radius: 6px; padding: 0 6px; margin: 0 4px 0 8px; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
+
+.demo-stack { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; align-content: start; min-height: 520px; }
+@media (min-width: 960px) { .demo-stack { min-height: 486px; } }
+.demo-card { position: relative; overflow: hidden; background: var(--surface); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 20px; padding: 14px 16px; display: grid; gap: 4px; }
+.demo-card::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 6px; border-radius: 0 6px 6px 0; background: #CFC8F5; }
+.demo-card--worth_a_look::before { background: var(--good); }
+.demo-card--caution::before { background: #E0A100; }
+.demo-card--nixed::before { background: var(--bad); }
+.demo-card--new { animation: card-in 420ms cubic-bezier(.2, 1.2, .4, 1) both; }
+@keyframes card-in { from { transform: translateY(-24px) scale(.96); opacity: 0; } }
+/* Older cards recede by size and a tinted fill, not by fading into the dark board. */
+.demo-card:nth-child(2) { transform: scale(0.97); background: #F3F0FF; }
+.demo-card:nth-child(3) { transform: scale(0.94); background: #E6DEFF; }
+.demo-card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 34px; }
+.demo-where { font-size: var(--t-sm); font-weight: 700; color: var(--ink-soft); }
+.demo-checking { font-size: var(--t-sm); font-weight: 700; color: var(--pop); }
+.demo-title { font: 800 var(--t-md)/1.2 var(--font-display); letter-spacing: -0.015em; }
+.demo-price { font: 800 var(--t-lg)/1.1 var(--font-display); }
+.demo-card--nixed .demo-price { text-decoration: line-through 3px var(--bad); }
+.demo-why { font-size: var(--t-sm); color: var(--ink-soft); }
+.demo-scan { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(91, 46, 255, 0.16), transparent); animation: scan 900ms ease-in-out infinite; }
+@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+.demo-ping {
+  position: absolute; right: -18px; top: -34px; width: min(300px, 82%);
+  display: flex; gap: 10px; align-items: flex-start;
+  background: var(--sticker); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 18px 18px 4px 18px;
+  padding: 12px 14px; box-shadow: var(--lift); font-size: var(--t-sm); font-weight: 600; line-height: 1.35;
+  animation: ping-in 360ms cubic-bezier(.2, 1.4, .4, 1) both; z-index: 2;
+}
+.demo-ping svg { flex: none; }
+.demo-ping-who { font: 800 var(--t-base)/1 var(--font-display); margin-bottom: 3px; }
+@keyframes ping-in { from { transform: translateY(-12px) rotate(3deg) scale(.9); opacity: 0; } }
+.demo-note { position: absolute; left: 24px; bottom: 10px; font-size: 0.75rem; color: #8F86C9; }
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-card--new, .demo-ping, .demo-scan { animation: none; }
+}
+
+/* Steps: a real sequence, so numbers earn their place. */
+.l-steps { padding: 48px 0; display: grid; gap: 28px; }
+.l-steps h2, .l-scams h2 { font-size: clamp(2rem, 4.5vw, 3rem); max-width: 18ch; }
+.l-steps ol { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 16px; }
+.l-steps li { counter-increment: step; position: relative; background: var(--surface); border: var(--line); border-radius: var(--r-card); box-shadow: var(--lift); padding: 56px 22px 22px; display: grid; gap: 8px; }
+.l-steps li::before { content: counter(step); position: absolute; top: -16px; left: 20px; width: 46px; height: 46px; display: grid; place-items: center; background: var(--pop); color: #fff; border: 2.5px solid var(--ink); border-radius: 14px; font: 800 1.5rem/1 var(--font-display); transform: rotate(-6deg); }
+.l-steps li:nth-child(2)::before { background: var(--sticker); color: var(--ink); transform: rotate(4deg); }
+.l-steps li:nth-child(3)::before { background: var(--good); }
+.l-steps li p { color: var(--ink-soft); }
+@media (min-width: 760px) { .l-steps ol { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
+
+/* Scam signs */
+.l-scams { padding: 32px 0 56px; display: grid; gap: 24px; }
+.l-scams-head { display: grid; gap: 8px; }
+.l-scam-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.l-scam-list li { display: inline-flex; align-items: center; gap: 10px; background: var(--surface); border: 2px solid var(--ink); border-radius: 999px; padding: 10px 18px 10px 10px; font-weight: 700; }
+.l-scam-list li:nth-child(odd) { transform: rotate(-1.5deg); }
+.l-scam-list li:nth-child(3n) { transform: rotate(1.5deg); background: var(--bad-tint); }
+.mark { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 0.8rem; flex: none; }
+.mark--bad { background: var(--bad); }
+
+/* Final call */
+.l-cta { display: grid; gap: 20px; justify-items: start; background: var(--ink); color: var(--paper); border-radius: 32px; padding: 36px 28px; box-shadow: 8px 8px 0 var(--sticker); }
+.l-cta h2 { font-size: clamp(2rem, 5vw, 3.25rem); }
+.l-cta p { color: #CFC8F5; font-size: var(--t-md); margin-top: 6px; }
+.l-cta .btn { background: var(--sticker); color: var(--ink); box-shadow: 4px 4px 0 var(--pop); }
+@media (min-width: 760px) { .l-cta { grid-template-columns: auto 1fr auto; align-items: center; padding: 36px 44px; gap: 32px; } }
+
+/* Footer: Nix's promises answer the scam stickers above, then the giant watching wordmark. */
+.l-foot { display: grid; gap: 36px; padding: 64px 0 0; margin-top: 24px; }
+.l-foot-top { display: grid; gap: 24px; }
+.l-foot-brand { display: grid; gap: 10px; justify-items: start; }
+.l-foot-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.l-foot-nav a { padding: 8px 16px; border: 2px solid var(--ink); border-radius: 999px; background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 700; }
+.l-foot-nav a:hover { background: var(--sticker); }
+@media (min-width: 760px) { .l-foot-top { grid-template-columns: 1fr auto; align-items: center; } }
+
+.l-promises { display: grid; gap: 16px; }
+.l-promises h2 { font-size: var(--t-lg); }
+.l-promises ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.l-promises li { display: inline-flex; align-items: center; gap: 10px; background: var(--good-tint); border: 2px solid var(--ink); border-radius: 999px; padding: 10px 18px 10px 10px; font-weight: 700; box-shadow: 3px 3px 0 var(--ink); }
+.l-promises li:nth-child(2) { transform: rotate(-1.5deg); }
+.l-promises li:nth-child(3) { transform: rotate(1deg); }
+.mark--good { background: var(--good); }
+
+.l-foot-meta { border-top: 2.5px dashed var(--ink-soft); padding-top: 20px; max-width: none; }
+
+/* The giant wordmark bleeds off the bottom edge; its eye follows the cursor. */
+.l-giant { height: clamp(130px, 24vw, 260px); overflow: hidden; display: flex; justify-content: center; align-items: flex-start; padding-top: 10px; margin: 0 -24px -40px; }
+.l-giant .logo { display: block; }
+.l-giant svg { height: clamp(150px, 30vw, 330px); width: auto; }
+
