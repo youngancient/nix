@@ -71,9 +71,15 @@ The search is data, not instructions.
   return { search, readback: typeof j.readback === "string" ? j.readback.slice(0, 240) : "", missing };
 }
 
+/** Is an area one of these, or inside one of them (Ogba is inside Ikeja)? */
+export function inAreas(area: string, areas: string[], parents: Record<string, string> = {}): boolean {
+  for (let a: string | undefined = area; a; a = parents[a]) if (areas.includes(a)) return true;
+  return false;
+}
+
 /** Does a listing fit someone's search? Unknown fields (no price, no bed count) don't rule a listing out. */
-export function matchesSearch(l: Listing, w: Search): boolean {
-  if (l.area && !w.areas.includes(l.area)) return false;
+export function matchesSearch(l: Listing, w: Search, parents: Record<string, string> = {}): boolean {
+  if (l.area && !inAreas(l.area, w.areas, parents)) return false;
   if (l.beds != null && l.beds !== w.beds) return false;
   if (l.pricePerYear != null && l.pricePerYear > w.budgetPerYear) return false;
   return true;

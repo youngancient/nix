@@ -14,6 +14,13 @@ export const config = {
   port: Number(env.PORT ?? 8080),
   dbPath: env.DB_PATH ?? "./nix.db",
   tickSecret: env.TICK_SECRET ?? "",
+  /** A cron /tick sooner than this after the last one is skipped, so a misconfigured pinger can't drain Apify credit. */
+  tickMinMinutes: Number(env.TICK_MIN_MINUTES ?? 180),
+  /** The cron stops watching for anyone who hasn't opened Nix in this many days; coming back restarts it. */
+  pauseAfterDays: Number(env.PAUSE_AFTER_DAYS ?? 7),
+  /** Where `npm run backup` writes database copies, and how many it keeps. */
+  backupDir: env.BACKUP_DIR ?? "./backups",
+  backupKeep: Number(env.BACKUP_KEEP ?? 7),
   /** Where people open Nix. Sign-in links point here. In dev, the Vite server proxies /api. */
   appUrl: (env.APP_URL || "http://localhost:5173").replace(/\/$/, ""),
   anthropicBaseUrl: env.ANTHROPIC_BASE_URL || (anthropicApiKey ? "https://api.anthropic.com" : ""),

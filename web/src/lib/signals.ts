@@ -7,9 +7,20 @@ const CLEAN: Record<string, string> = {
   price_too_good: "The price is in line with similar homes nearby.",
   copycat_phone: "The contact number isn't on other listings.",
   copycat_text: "The text isn't copied from other listings.",
+  new_account: "The agent isn't a brand-new account.",
+  few_photos: "It has several photos.",
+  whatsapp_mismatch: "The WhatsApp number matches the listed phone.",
+  stale_listing: "It was posted recently.",
+  payment_off_platform: "No odd payment methods (gift cards, crypto, money transfer).",
+  keys_by_courier: "Nobody offers to send the keys instead of showing you round.",
 };
 
 export const cleanWords = (rule: string) => CLEAN[rule] ?? null;
+
+/** Everything that reads well: checks that came back clean, plus good signs (a long-standing agent, a paid listing). */
+export function goodSigns(signals: { rule: string; flag: boolean; trust?: boolean; reason: string }[]): string[] {
+  return signals.flatMap((s) => (s.trust ? (s.flag ? [s.reason] : []) : !s.flag && CLEAN[s.rule] ? [CLEAN[s.rule]] : []));
+}
 
 import type { Verdict } from "../types";
 

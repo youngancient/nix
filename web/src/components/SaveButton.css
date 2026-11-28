@@ -1,0 +1,13 @@
+/* Sits above the card's full-card link (.ticket-link::after) so tapping it doesn't open the listing. */
+.save-btn {
+  position: relative; z-index: 1;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-width: 40px; min-height: 40px; padding: 0 8px; justify-content: center;
+  background: var(--surface); color: var(--ink); border: var(--line); border-radius: 999px; cursor: pointer;
+  transition: transform var(--press);
+}
+.save-btn svg { width: 20px; height: 20px; }
+.save-btn--on { background: var(--bad-tint); color: var(--bad); }
+.save-btn:active { transform: scale(0.92); }
+.save-btn:focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; }
+.save-btn--big { padding: 0 14px; font-weight: 700; box-shadow: 3px 3px 0 var(--ink); }

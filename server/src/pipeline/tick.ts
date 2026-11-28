@@ -1,28 +1,55 @@
-import { db } from "../db.js";
+import { db, pruneFeeds } from "../db.js";
+import { config } from "../config.js";
 import { runActor } from "../connectors/apify.js";
 import { getPack, packs } from "../packs/index.js";
 import type { Listing, Search } from "../types.js";
 import { matchesSearch } from "../search.js";
+import { setProgress } from "../feed.js";
 import { checkListing, existingVerdict } from "./check.js";
 import { deliver } from "./deliver.js";
 import { normalize } from "./normalize.js";
+import { nearMisses } from "./hints.js";
 
 let running = false;
+// Runs asked for while another was going: "all" (the cron) or user ids (just saved a search). Run once the current one ends.
+let queued: "all" | Set<string> | null = null;
 
 /**
  * One watcher run for everyone. Each (city, source, area) is fetched once, using the loosest
  * filters among the people watching it; each listing is judged once; then each listing goes to
- * every person whose search it actually matches.
+ * every person whose search it actually matches. With onlyUser, runs just for that person
+ * (used right after they save a search, so the feed fills without waiting for the cron).
  */
-export async function tick(log: (msg: string, extra?: unknown) => void) {
-  if (running) return { skipped: "already running" };
+export async function tick(log: (msg: string, extra?: unknown) => void, onlyUser?: string) {
+  if (running) {
+    if (!onlyUser || queued === "all") queued = "all";
+    else {
+      queued ??= new Set();
+      queued.add(onlyUser);
+    }
+    if (onlyUser) setProgress(onlyUser, { state: "looking", areas: [], seen: 0, matched: 0 });
+    return { queued: true };
+  }
   running = true;
+  let active: string[] = []; // people whose progress must end as "done" even if the run throws
   try {
-    const people = (db.prepare("SELECT user_id, data FROM searches").all() as { user_id: string; data: string }[]).map((r) => ({
+    const rows = onlyUser
+      ? db.prepare("SELECT user_id, data FROM searches WHERE user_id = ?").all(onlyUser)
+      : // The cron only watches for people who've opened Nix lately: an unread feed still costs Apify and Jev credit.
+        db
+          .prepare("SELECT s.user_id, s.data FROM searches s JOIN users u ON u.id = s.user_id WHERE u.last_seen_at >= datetime('now', ?)")
+          .all(`-${config.pauseAfterDays} days`);
+    const people = (rows as { user_id: string; data: string }[]).map((r) => ({
       userId: r.user_id,
       search: JSON.parse(r.data) as Search,
     }));
     if (!people.length) return { skipped: "no searches yet" };
+    if (!onlyUser) pruneFeeds(); // the cron run tidies feeds: unsaved items past 30 days go
+    active = people.map((p) => p.userId);
+    for (const p of people) setProgress(p.userId, { state: "looking", areas: p.search.areas, seen: 0, matched: 0 });
+    const seen = new Map<string, number>(); // userId → listings fetched in their areas
+    const fits = new Map<string, number>(); // userId → of those, how many fit their search
+    const bump = (m: Map<string, number>, id: string) => m.set(id, (m.get(id) ?? 0) + 1);
 
     // Group what to fetch: city → area → loosest filters across everyone watching that area.
     const plan = new Map<string, Map<string, { beds: number; maxPrice: number }>>();
@@ -43,6 +70,8 @@ export async function tick(log: (msg: string, extra?: unknown) => void) {
 
     for (const [city, areas] of plan) {
       const pack = getPack(city);
+      const slugs = pack.meta.areas.map((a) => a.slug);
+      const parents = Object.fromEntries(pack.meta.areas.filter((a) => a.within).map((a) => [a.slug, a.within!]));
       for (const source of pack.sources) {
         for (const [area, f] of areas) {
           let items: Record<string, any>[];
@@ -53,10 +82,16 @@ export async function tick(log: (msg: string, extra?: unknown) => void) {
             (failedAreas.get(city) ?? failedAreas.set(city, new Set()).get(city)!).add(area);
             continue;
           }
+          const watching = people.filter((p) => p.search.city === city && p.search.areas.includes(area));
+          for (const p of watching) seen.set(p.userId, (seen.get(p.userId) ?? 0) + items.length);
           for (const item of items) {
-            const l: Listing = normalize(source.name, item);
-            const who = people.filter((p) => p.search.city === city && matchesSearch(l, p.search));
+            const l: Listing = normalize(source.name, item, pack);
+            const who = people.filter((p) => p.search.city === city && matchesSearch(l, p.search, parents));
             if (!who.length) continue;
+            for (const p of who) {
+              bump(fits, p.userId);
+              setProgress(p.userId, { state: "checking", areas: p.search.areas, seen: seen.get(p.userId) ?? 0, matched: fits.get(p.userId)! });
+            }
             let v = existingVerdict(l.id); // judged before (for anyone): reuse, don't pay again
             try {
               if (!v) {
@@ -78,13 +113,23 @@ export async function tick(log: (msg: string, extra?: unknown) => void) {
       }
     }
 
-    const run = db.prepare("INSERT INTO watch_runs (user_id, matched, failed_sources) VALUES (?, ?, ?)");
+    const run = db.prepare("INSERT INTO watch_runs (user_id, matched, failed_sources, seen) VALUES (?, ?, ?, ?)");
     for (const p of people) {
       const failed = p.search.areas.filter((a) => failedAreas.get(p.search.city)?.has(a)).length;
-      run.run(p.userId, matched.get(p.userId) ?? 0, failed);
+      run.run(p.userId, matched.get(p.userId) ?? 0, failed, seen.get(p.userId) ?? 0);
+      const done = { state: "done" as const, areas: p.search.areas, seen: seen.get(p.userId) ?? 0, matched: fits.get(p.userId) ?? 0 };
+      // Just saved a search and nothing fit: look a little wider once, so Nix can say exactly what to change.
+      const hints = onlyUser && !done.matched && !failed && packs[p.search.city] ? await nearMisses(p.search, getPack(p.search.city), log) : undefined;
+      setProgress(p.userId, { ...done, hints });
     }
+    active = [];
     return { people: people.length, checked, delivered };
   } finally {
+    for (const id of active) setProgress(id, { state: "done", areas: [], seen: 0, matched: 0 });
     running = false;
+    const next = queued;
+    queued = null;
+    if (next === "all") void tick(log).catch((err) => log("queued run failed", err));
+    else if (next) for (const id of next) void tick(log, id).catch((err) => log("queued run failed", err));
   }
 }

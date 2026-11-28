@@ -1,0 +1,4 @@
+.contact-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.contact-warn { display: grid; gap: 8px; justify-items: start; background: var(--bad-tint); border: var(--line); border-color: var(--bad); border-radius: var(--r-card); padding: 16px 18px; }
+.contact-warn strong { font: 700 var(--t-md)/1.25 var(--font-display); color: var(--bad); }
+.contact-warn ul { margin: 0; padding-left: 1.1em; }

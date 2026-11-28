@@ -22,11 +22,11 @@ export async function listingFromUrl(u: URL, pack: CityPack): Promise<Listing> {
   const source = pack.sources.find((s) => s.hosts.some((h) => host === h || host.endsWith("." + h)));
   if (!source) throw new CantRead(`Nix can't read ${host} yet.`);
   // TODO: confirm each actor accepts a single detail URL like this.
-  const items = await runActor(source.actorId, { startUrls: [{ url: u.href }], maxItems: 1 }).catch(() => {
-    throw new CantRead(`Couldn't open that ${source.name} page.`);
+  const items = await runActor(source.actorId, { startUrls: [{ url: u.href }], maxItems: 1, fetchDetails: true }).catch(() => {
+    throw new CantRead(`Couldn't open that ${source.label} page.`);
   });
-  if (!items.length) throw new CantRead(`That ${source.name} page came back empty.`);
-  return normalize(source.name, { url: u.href, ...items[0] });
+  if (!items.length) throw new CantRead(`That ${source.label} page came back empty.`);
+  return normalize(source.name, { url: u.href, ...items[0] }, pack);
 }
 
 /** Build a listing from text the user pasted, when the page itself can't be read. */
@@ -36,9 +36,8 @@ export function listingFromText(text: string, u: URL | null, pack: CityPack): Li
   const area = pack.meta.areas.find((a) => lower.includes(a.name.toLowerCase()));
   const beds = text.match(/(\d+)\s*-?\s*(bed|bedroom|br)\b/i);
   const selfCon = /self[\s-]?con(tain)?|studio/i.test(text);
-  // Case-sensitive on purpose: a bare "n 2" inside "in 2-bed" must not read as a price.
-  const price = text.match(/(?:₦|\bNGN|\bN(?=\s?\d))\s?\d[\d,.]*\s*(?:m|k|million|thousand)?(?:\s*(?:per|\/|a)\s*(?:year|annum|yr|month|mo))?/);
-  const phone = text.match(/(\+?234|0)[789][01]\d{8}/);
+  const price = text.match(pack.pricePattern);
+  const phone = text.match(pack.phone.pattern);
   return {
     id: `pasted:${createHash("sha1").update(u?.href ?? text).digest("hex").slice(0, 12)}`,
     source: u ? u.hostname.replace(/^www\./, "") : "pasted",
@@ -47,8 +46,8 @@ export function listingFromText(text: string, u: URL | null, pack: CityPack): Li
     text: text.slice(0, 8000),
     area: area ? area.slug : areaSlug(""),
     beds: beds ? Number(beds[1]) : selfCon ? 0 : null,
-    pricePerYear: price ? parsePricePerYear(price[0].replace(/^(₦|NGN|N)\s?/, "")) : null,
-    phone: normalizePhone(phone?.[0]),
+    pricePerYear: price ? parsePricePerYear(price[0].replace(/^\D+/, "")) : null, // drop the currency mark, whatever it is
+    phone: normalizePhone(phone?.[0], pack.phone),
     photos: [],
     postedAt: null,
   };

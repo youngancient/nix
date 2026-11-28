@@ -3,23 +3,61 @@ import type { CityPack } from "./index.js";
 
 const lagosInput = (area: string, beds: number, maxPrice: number) => ({ area, beds, maxPrice, maxItems: 30 });
 
+// Kept small: the Apify budget is tight and NPC charges per listing.
+const NPC_MAX_ITEMS = 10;
+
+/**
+ * memo23/nigeriapropertycentre-scraper: honours price/bed filters (tested 2026-11-28) and accepts
+ * single property URLs in startUrls, which paste-a-link uses. matchesSearch still filters after.
+ */
+// Site paths for areas nested under a parent; the rest are lagos/<slug>. All 12 checked live 2026-11-28.
+const NPC_PATHS: Record<string, string> = {
+  akoka: "lagos/yaba/akoka",
+  ogba: "lagos/ikeja/ogba",
+  "lekki-phase-1": "lagos/lekki/lekki-phase-1",
+  festac: "lagos/amuwo-odofin/festac",
+};
+
+const npcInput = (area: string, beds: number, maxPrice: number) => ({
+  operation: "rent",
+  location: NPC_PATHS[area] ?? `lagos/${area}`,
+  propertyType: "apartment",
+  maxPrice,
+  // beds is the fewest anyone watching this area wants; 0 (self-contain) leaves it open.
+  minBedrooms: beds,
+  maxItems: NPC_MAX_ITEMS,
+  // Opens each listing page: phones, WhatsApp, posted date, agent and member-since. No extra charge on this actor
+  // (it bills per run and per listing), just a slower run. Needed for contact buttons and copycat phone matching.
+  fetchDetails: true,
+});
+
 // Lagos norms: a year or more of rent upfront plus agency and legal fees is normal.
 // An inspection fee is a caution, not an automatic Nix.
 // The strong sign is any money asked before the user has seen the place.
+const SOURCES = [
+  { name: "jiji", label: "Jiji", hosts: ["jiji.ng"], actorId: config.actors.jiji, buildInput: lagosInput },
+  { name: "propertypro", label: "PropertyPro", hosts: ["propertypro.ng"], actorId: config.actors.propertypro, buildInput: lagosInput },
+  { name: "npc", label: "Nigeria Property Centre", hosts: ["nigeriapropertycentre.com"], actorId: config.actors.npc, buildInput: npcInput },
+];
+
 export const lagos: CityPack = {
   id: "lagos",
   currency: "NGN",
+  // 0803 123 4567 locally, +234 803 123 4567 internationally. Mobiles start 70x/80x/81x/90x/91x.
+  // ₦ / NGN / N before the number. Case-sensitive on purpose: a bare "n 2" inside "in 2-bed" must not read as a price.
+  pricePattern: /(?:₦|\bNGN|\bN(?=\s?\d))\s?\d[\d,.]*\s*(?:m|k|million|thousand)?(?:\s*(?:per|\/|a)\s*(?:year|annum|yr|month|mo))?/,
+  phone: { countryCode: "234", trunkPrefix: "0", nationalDigits: 10, pattern: /(?:\+?234|0)\s?[789][01](?:[\s-]?\d){8}/ },
   meta: {
     name: "Lagos",
     locale: "en-NG",
     rentPeriod: "year",
     areas: [
       { slug: "yaba", name: "Yaba" },
-      { slug: "akoka", name: "Akoka" },
+      { slug: "akoka", name: "Akoka", within: "yaba" },
       { slug: "surulere", name: "Surulere" },
       { slug: "gbagada", name: "Gbagada" },
       { slug: "ikeja", name: "Ikeja" },
-      { slug: "ogba", name: "Ogba" },
+      { slug: "ogba", name: "Ogba", within: "ikeja" },
       { slug: "magodo", name: "Magodo" },
       { slug: "lekki-phase-1", name: "Lekki Phase 1" },
       { slug: "ajah", name: "Ajah" },
@@ -60,15 +98,20 @@ export const lagos: CityPack = {
     },
   },
   // TODO: confirm each actor's input schema from its Apify page, and check each site's terms first.
-  sources: [
-    { name: "jiji", hosts: ["jiji.ng"], actorId: config.actors.jiji, buildInput: lagosInput },
-    { name: "propertypro", hosts: ["propertypro.ng"], actorId: config.actors.propertypro, buildInput: lagosInput },
-    { name: "npc", hosts: ["nigeriapropertycentre.com"], actorId: config.actors.npc, buildInput: lagosInput },
-  ].filter((s) => s.actorId),
+  sources: SOURCES.filter((s) => s.actorId),
+  allSources: SOURCES.map(({ name, label }) => ({ name, label })),
   phraseRules: [
     {
       rule: "money_before_viewing",
-      patterns: [/pay\s+(before|to)\s+(view|see|inspect)/i, /(deposit|payment)\s+(first|before|to secure)/i, /send\s+(the\s+)?money/i],
+      patterns: [
+        /pay\b.{0,40}?\b(before|to)\s+(you\s+)?(view|see|inspect)/i,
+        /(deposit|payment)\s+(first|before|to\s+(secure|hold|reserve|book))/i,
+        /send\s+(the\s+)?(money|fee|deposit|payment)/i,
+        /(pay|transfer|send)\b.{0,40}?\b(in)?to\s+(my|our|this|the\s+(landlord'?s?|agent'?s?))\s+(bank\s+)?account/i,
+        /(transfer|pay)\s+.{0,30}\b(to\s+)?(secure|reserve|book|hold)\s+(the\s+|this\s+|your\s+)?(flat|apartment|house|room|place|unit|space|slot|inspection)/i,
+        /(account\s+(number|details)|acct\s*(no|number))\b.{0,40}\b(pay|transfer|send)|(pay|transfer|send)\b.{0,40}\b(account\s+(number|details)|acct\s*(no|number))/i,
+        /(before|without)\s+(you\s+)?(view(ing)?|inspect(ion|ing)?|see(ing)?)\b.{0,30}\b(pay|transfer|deposit)/i,
+      ],
       weight: 0.9,
       reason: "They want money before you've seen the place.",
     },
@@ -80,9 +123,28 @@ export const lagos: CityPack = {
     },
     {
       rule: "pressure",
-      patterns: [/(other|many)\s+people\s+(are\s+)?(paying|interested)/i, /first\s+to\s+pay/i, /owner\s+(is\s+)?(abroad|outside the country)/i, /today\s+only/i],
+      patterns: [
+        /(other|many|several)\s+people\s+(are\s+)?(paying|interested|waiting)/i,
+        /first\s+to\s+pay/i,
+        /first\s+come,?\s+first\s+serve/i,
+        /(owner|landlord|landlady|i|we)\s+(is|am|are)?\s*(currently\s+)?(abroad|overseas|outside\s+(the\s+)?(country|nigeria)|in\s+the\s+(uk|us|usa|states))/i,
+        /today\s+only|(must|should)\s+pay\s+(today|now|asap)|pay\s+(now|asap|immediately)/i,
+        /(before|by)\s+(the\s+)?end\s+of\s+(today|the\s+day)/i,
+      ],
       weight: 0.5,
       reason: "Pressure to rush, or an owner who's conveniently abroad.",
+    },
+    {
+      rule: "payment_off_platform",
+      patterns: [/gift\s*cards?|itunes\s+card|steam\s+card/i, /\b(bitcoin|btc|usdt|crypto(currency)?)\b/i, /western\s+union|moneygram|world\s*remit/i],
+      weight: 0.85,
+      reason: "It asks for payment in a way real Lagos landlords don't use (gift cards, crypto, money transfer).",
+    },
+    {
+      rule: "keys_by_courier",
+      patterns: [/keys?\s+(will\s+be\s+)?(sent|posted|delivered|couriered|shipped)/i, /(courier|dhl|delivery)\s+.{0,20}\bkeys?/i, /no\s+(need\s+for\s+)?(viewing|inspection)/i],
+      weight: 0.8,
+      reason: "It offers to send the keys or skip the viewing. Real places are shown in person.",
     },
     {
       rule: "prompt_injection",

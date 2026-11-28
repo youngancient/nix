@@ -1,4 +1,4 @@
-import type { AreaGuide, FeedItem, Pack, ParsedSearch, Status, Search } from "./types";
+import type { AreaGuide, FeedItem, KeptSearch, Pack, ParsedSearch, Progress, Status, Search } from "./types";
 
 /** An error the server explained. `message` is written for the user. */
 export class ApiError extends Error {
@@ -38,7 +38,12 @@ export const parseSearch = (text: string, city: string) => call<ParsedSearch>("/
 export const saveSearch = (w: Search) => call<Search>("/api/search", { method: "PUT", body: JSON.stringify(w) });
 export const requestCity = (city: string) => call<{ ok: true }>("/api/city-request", { method: "POST", body: JSON.stringify({ city }) });
 export const getStatus = () => call<Status>("/api/status");
-export const getFeed = () => call<FeedItem[]>("/api/feed");
+export const getFeed = (view: "current" | "saved" = "current") => call<FeedItem[]>(`/api/feed?view=${view}`);
+export const setSaved = (id: string, saved: boolean) =>
+  call<{ saved: boolean }>(`/api/listing/${encodeURIComponent(id)}/saved`, { method: "PUT", body: JSON.stringify({ saved }) });
+export const getKept = () => call<KeptSearch[]>("/api/searches/kept");
+export const keepSearch = () => call<KeptSearch[]>("/api/searches/kept", { method: "POST" });
+export const unkeepSearch = (id: string) => call<KeptSearch[]>(`/api/searches/kept/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const getListing = (id: string) => call<FeedItem>(`/api/listing/${encodeURIComponent(id)}`);
 export const getQuestions = (id: string) => call<{ questions: string[] }>(`/api/listing/${encodeURIComponent(id)}/questions`, { method: "POST" });
 export const checkLink = (body: { url?: string; text?: string; city: string }) => call<FeedItem>("/api/check", { method: "POST", body: JSON.stringify(body) });
@@ -55,10 +60,15 @@ export async function getAreaGuide(slug: string): Promise<AreaGuide | null> {
  * Live feed. `onLive(false)` when the connection drops (the browser keeps retrying on its own),
  * `onLive(true)` when it's back, so the screen can say so and catch up on what it missed.
  */
-export function streamFeed(onItem: (i: FeedItem) => void, onLive?: (live: boolean) => void): () => void {
+export function streamFeed(
+  onItem: (i: FeedItem) => void,
+  onLive?: (live: boolean) => void,
+  onProgress?: (p: Progress) => void,
+): () => void {
   const es = new EventSource("/api/feed/stream");
   let wasDown = false;
   es.onmessage = (e) => onItem(JSON.parse(e.data));
+  es.addEventListener("progress", (e) => onProgress?.(JSON.parse((e as MessageEvent).data)));
   es.onerror = () => {
     wasDown = true;
     onLive?.(false);

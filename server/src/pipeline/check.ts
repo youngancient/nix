@@ -3,6 +3,7 @@ import { judge, QUESTIONS, type JevAnswers } from "../connectors/jev.js";
 import type { CityPack } from "../packs/index.js";
 import type { Label, Listing, Signal, Verdict } from "../types.js";
 import { copycatCheck } from "./copycat.js";
+import { profileSignals } from "./profile.js";
 import { runRules } from "./rules.js";
 
 const NIXED_AT = 0.7;
@@ -10,17 +11,26 @@ const WORTH_A_LOOK_BELOW = 0.3;
 /** A Noul above this reads as "yes" and its reason is shown to the user. */
 const YES_AT = 0.7;
 
+/** Trust signals can take at most this share off the risk. */
+const MAX_TRUST_DISCOUNT = 0.35;
+/** A flagged red flag at or above this weight (or a Jev "yes") switches trust off entirely. */
+const STRONG = 0.5;
+
 /**
  * Combine evidence with a noisy-OR: each Jev answer contributes weight × probability, each
- * flagged rule contributes its weight. One strong sign is enough to push a listing up;
- * several weak ones add up.
+ * flagged red flag contributes its weight. One strong sign is enough to push a listing up;
+ * several weak ones add up. Then trust signals (an agent on the site for years, a paid listing)
+ * take a capped share off — unless something strong is flagged, so they can't rescue a scam.
  */
-function combine(answers: JevAnswers, signals: Signal[]): number {
-  const parts = [
-    ...Object.entries(answers).map(([id, p]) => QUESTIONS[id].weight * p),
-    ...signals.filter((s) => s.flag).map((s) => s.weight),
-  ];
-  return 1 - parts.reduce((keep, e) => keep * (1 - Math.min(Math.max(e, 0), 1)), 1);
+export function combine(answers: JevAnswers, signals: Signal[]): number {
+  const red = signals.filter((s) => s.flag && !s.trust);
+  const parts = [...Object.entries(answers).map(([id, p]) => QUESTIONS[id].weight * p), ...red.map((s) => s.weight)];
+  const risk = 1 - parts.reduce((keep, e) => keep * (1 - Math.min(Math.max(e, 0), 1)), 1);
+
+  const strong = red.some((s) => s.weight >= STRONG) || Object.values(answers).some((p) => p >= YES_AT);
+  if (strong) return risk;
+  const trust = 1 - signals.filter((s) => s.flag && s.trust).reduce((keep, s) => keep * (1 - s.weight), 1);
+  return risk * (1 - Math.min(trust, MAX_TRUST_DISCOUNT));
 }
 
 function label(p: number): Label {
@@ -43,7 +53,7 @@ export async function checkListing(l: Listing, pack: CityPack): Promise<Verdict>
   const known = existingVerdict(l.id);
   if (known) return known;
 
-  const signals = [...runRules(l, pack), ...copycatCheck(l)];
+  const signals = [...runRules(l, pack), ...copycatCheck(l), ...profileSignals(l)];
   const answers = await judge(l, pack);
   const probability = combine(answers, signals);
   const verdict: Verdict = {
@@ -51,7 +61,7 @@ export async function checkListing(l: Listing, pack: CityPack): Promise<Verdict>
     probability,
     label: label(probability),
     reasons: [
-      ...signals.filter((s) => s.flag).map((s) => s.reason),
+      ...signals.filter((s) => s.flag && !s.trust).map((s) => s.reason), // red flags only; good signs show as "came back clean"
       ...Object.entries(answers).filter(([, p]) => p >= YES_AT).map(([id]) => QUESTIONS[id].reason),
     ],
     signals,

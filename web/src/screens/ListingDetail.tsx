@@ -4,10 +4,12 @@ import { getListing, getQuestions } from "../api";
 import { Checklist } from "../components/Checklist";
 import { CopyButton } from "../components/CopyButton";
 import { PackGate } from "../components/PackGate";
+import { Contact } from "../components/Contact";
+import { SaveButton } from "../components/SaveButton";
 import { Stamp } from "../components/Stamp";
 import "../components/Stamp.css";
-import { areaName, bedLabel, formatRent } from "../lib/pack";
-import { cleanWords, rankedReasons } from "../lib/signals";
+import { areaName, bedLabel, formatRent, sourceName } from "../lib/pack";
+import { goodSigns, rankedReasons } from "../lib/signals";
 import { RiskMeter } from "../components/RiskMeter";
 import { ago } from "../lib/time";
 import type { FeedItem, Pack } from "../types";
@@ -44,21 +46,32 @@ export function Verdict({ item, pack, showBack = true }: { item: FeedItem; pack:
   const { listing: l, verdict: v } = item;
   const signals = v.signals ?? [];
   const ranked = rankedReasons(v);
-  const clean = signals.filter((s) => !s.flag).map((s) => cleanWords(s.rule)).filter((s): s is string => !!s);
+  const clean = goodSigns(signals);
+  // Shared by Contact (WhatsApp message) and Questions (drafting), and by Save (contacting saves it).
+  const [qs, setQs] = useState<string[] | null>(v.questions?.length ? v.questions : null);
+  const [saved, setSavedHere] = useState(!!item.saved);
+  // A fresher copy of the listing arrived (the detail view re-fetches): take its saved mark and questions.
+  useEffect(() => {
+    setSavedHere(!!item.saved);
+    if (v.questions?.length) setQs(v.questions);
+  }, [item, v.questions]);
 
   return (
     <article className="stack-lg">
       {showBack && <Link to="/feed" className="small">Back to the feed</Link>}
 
       <header className="verdict-head">
-        <Stamp label={v.label} size="lg" />
+        <div className="verdict-marks">
+          <Stamp label={v.label} size="lg" />
+          <SaveButton id={l.id} saved={saved} onChange={setSavedHere} big />
+        </div>
         <h1 className="verdict-title">{l.title || "Untitled listing"}</h1>
         <p className="verdict-facts">
           <span className="verdict-price">{formatRent(pack, l.pricePerYear)}</span>
           <span>{bedLabel(pack, l.beds)} in {areaName(pack, l.area)}</span>
         </p>
         <p className="muted">
-          From {l.source}{item.checkedAt && `, checked ${ago(item.checkedAt)}`}.{" "}
+          From {sourceName(pack, l.source)}{item.checkedAt && `, checked ${ago(item.checkedAt)}`}.{" "}
           {l.url && <a href={l.url} target="_blank" rel="noopener noreferrer nofollow">Open the original listing</a>}
         </p>
         <RiskMeter probability={v.probability} />
@@ -90,21 +103,22 @@ export function Verdict({ item, pack, showBack = true }: { item: FeedItem; pack:
         )}
       </section>
 
+      <Contact listing={l} verdict={v} source={sourceName(pack, l.source)} questions={qs} saved={saved} onSaved={setSavedHere} />
+
       <section className="sheet stack" aria-labelledby="confirm">
         <h2 id="confirm">Confirm before you pay</h2>
         <Checklist items={pack.firstTimer.viewing} storageKey={`confirm:${l.id}`} />
         <p className="small muted">Normal in {pack.name}: {pack.norms.slice(0, 2).join(" ")}</p>
       </section>
 
-      <Questions id={l.id} initial={v.questions} />
+      <Questions id={l.id} qs={qs} setQs={setQs} />
 
       <p className="small muted">Nix gives a risk read with reasons, not a guarantee.</p>
     </article>
   );
 }
 
-function Questions({ id, initial }: { id: string; initial?: string[] }) {
-  const [qs, setQs] = useState<string[] | null>(initial?.length ? initial : null);
+function Questions({ id, qs, setQs }: { id: string; qs: string[] | null; setQs: (q: string[]) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

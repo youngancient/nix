@@ -9,7 +9,7 @@
 .ticket--worth_a_look::before { background: var(--good); }
 .ticket--caution::before { background: #E0A100; }
 .ticket--nixed::before { background: var(--bad); }
-.ticket-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ticket-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .ticket-where { font-weight: 700; color: var(--ink-soft); padding-top: 4px; }
 .ticket-title { font-size: var(--t-md); }
 .ticket-link { color: var(--ink); text-decoration: none; }

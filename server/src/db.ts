@@ -87,7 +87,8 @@ CREATE TABLE IF NOT EXISTS watch_runs (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   at TEXT NOT NULL DEFAULT (datetime('now')),
   matched INTEGER NOT NULL,
-  failed_sources INTEGER NOT NULL
+  failed_sources INTEGER NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0
 );
 -- Cities people asked Nix to cover next: a demand signal for which pack to build.
 CREATE TABLE IF NOT EXISTS city_requests (
@@ -105,4 +106,61 @@ CREATE TABLE IF NOT EXISTS push_subs (
 /** SQLite's datetime('now') is UTC without a zone marker; make it unambiguous ISO. */
 export function sqliteTime(s: string): string {
   return s.replace(" ", "T") + "Z";
+}
+
+// watch_runs.seen: how many listings were fetched in the person's areas, so an empty feed can say "checked 4, none fit".
+if (!(db.prepare("SELECT 1 FROM pragma_table_info('watch_runs') WHERE name = 'seen'").get())) {
+  db.exec("ALTER TABLE watch_runs ADD COLUMN seen INTEGER NOT NULL DEFAULT 0");
+}
+
+// user_items.saved_at: when the person hearted it. Saved listings never expire and live in the Saved tab.
+if (!(db.prepare("SELECT 1 FROM pragma_table_info('user_items') WHERE name = 'saved_at'").get())) {
+  db.exec("ALTER TABLE user_items ADD COLUMN saved_at TEXT");
+}
+
+// Searches a person chose to keep (at most 3), so they can switch back in one tap.
+// Nothing is kept unless they ask: editing the current search leaves no history behind.
+db.exec(`
+CREATE TABLE IF NOT EXISTS kept_searches (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS kept_searches_user ON kept_searches (user_id);
+`);
+
+export const MAX_KEPT_SEARCHES = 3;
+export const FEED_DAYS = 30;
+
+/** Drop unsaved feed items older than FEED_DAYS. Shared listings and verdicts stay: they're the "never pay twice" cache. */
+export function pruneFeeds(): number {
+  return Number(db.prepare(`DELETE FROM user_items WHERE saved_at IS NULL AND created_at < datetime('now', ?)`).run(`-${FEED_DAYS} days`).changes);
+}
+pruneFeeds();
+
+// users.last_seen_at: the only thing kept about a person besides their email, so the watcher can pause for people
+// who stopped opening Nix. Existing people count as seen now, so nobody is paused by the migration itself.
+if (!(db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'last_seen_at'").get())) {
+  db.exec("ALTER TABLE users ADD COLUMN last_seen_at TEXT");
+  db.exec("UPDATE users SET last_seen_at = datetime('now')");
+}
+
+// Small key/value state that must survive the Sprite pausing (in-memory state doesn't), e.g. when the cron last ran.
+db.exec("CREATE TABLE IF NOT EXISTS app_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+export const getState = (key: string) => (db.prepare("SELECT value FROM app_state WHERE key = ?").get(key) as { value: string } | undefined)?.value ?? null;
+export const setState = (key: string, value: string) =>
+  db.prepare("INSERT INTO app_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(key, value);
+
+/**
+ * Mark a person as seen, at most once an hour. Returns true if they'd been away long enough that the
+ * watcher paused for them, so the caller can start a fresh run.
+ */
+export function touchUser(userId: string, pauseAfterDays: number): boolean {
+  const row = db.prepare("SELECT last_seen_at AS at FROM users WHERE id = ?").get(userId) as { at: string | null } | undefined;
+  if (!row) return false;
+  const last = row.at ? Date.parse(sqliteTime(row.at)) : 0;
+  if (Date.now() - last < 3_600_000) return false;
+  db.prepare("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?").run(userId);
+  return Date.now() - last > pauseAfterDays * 86_400_000;
 }

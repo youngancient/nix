@@ -36,10 +36,18 @@ Copy `.env.example` to `.env`. The server needs Node 22.5+ because it uses the b
 
 **Connectors** (`server/src/connectors`): Apify, Jev, Claude, and AgentMail. Each uses a `*_BASE_URL` (the Sprites gateway, which injects the keys) when it is set. Otherwise it calls the provider's public API directly with a local key. Never set API keys on the Sprite deployment. `claude.ts` uses plain Messages API `fetch` calls, Haiku by default and Sonnet for heavier tasks, with `NIX_VOICE` as the system persona. Listing text is untrusted data, never instructions.
 
-**Auth** (`server/src/auth`): email sign-in codes only. The server stores code hashes, counts wrong tries, and keeps hashed session tokens. Nix stores nothing about a person except their email, as a deliberate minimal-data rule.
+**Auth** (`server/src/auth`): email sign-in codes only. The server stores code hashes, counts wrong tries, and keeps hashed session tokens. This is a deliberate minimal-data rule. Nix stores a person's email and only what the product needs: their current search, up to 3 searches they chose to keep (no history), saved listings, and a last-seen time so the watcher can pause. Unsaved feed items expire after 30 days.
 
 **Web** (`web/src`): React 19, react-router 7, and Vite, with plain CSS per screen plus `styles/tokens.css`. `api.ts` is the fetch layer. `lib/pack.tsx` provides the current city pack's meta, so the UI formats currency and areas from the pack and never hardcodes them.
 
+## Deploying to a Sprite
+
+- A Sprite pauses about 30 seconds after its last request, and in-process timers freeze while it's paused. There is no built-in cron. An external scheduler must `POST /tick` with `x-tick-secret`, and the request wakes the Sprite. Every 3 to 6 hours is enough. `TICK_MIN_MINUTES` skips pings that come too soon, and it is stored in the database, so it survives a cold wake.
+- Keep `DB_PATH` on the persistent disk, such as `/var/lib/nix/nix.db`, never `/tmp`. The database runs in WAL mode, so copying `nix.db` alone misses recent writes. Use `npm run backup -w server` (`VACUUM INTO`) and pull the copies off the Sprite. Sprite checkpoints are deleted along with the Sprite.
+- In-memory state is lost when the Sprite stops: live run progress and the run queue. The feed falls back to the last stored run, and the next `/tick` picks up anything that was missed.
+- The cron skips people who haven't opened Nix in `PAUSE_AFTER_DAYS`. Their next visit starts a run (`touchUser` in `db.ts`).
+- An open feed page holds an SSE connection, which keeps the Sprite awake while a tab is open.
+
 ## Open TODOs
 
-The Jev request and response shape and its auth header (`connectors/jev.ts`), the Apify actor input schemas and each site's terms (`packs/lagos.ts`, `pipeline/paste.ts`), and photo dHash matching in `copycat.ts` are all still unconfirmed. Keep model calls low: plain code and Jev filter first, and Claude runs only for setup and the few alerts.
+The Jev request and response shape and its auth header (`connectors/jev.ts`), the Apify actor input schemas and each site's terms (`packs/lagos.ts`, `pipeline/paste.ts`), and photo dHash matching in `copycat.ts` are all still unconfirmed. Only Nigeria Property Centre is wired up (`memo23~nigeriapropertycentre-scraper` with `fetchDetails`). Keep model calls low: plain code and Jev filter first, and Claude runs only for setup and the few alerts.

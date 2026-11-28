@@ -3,16 +3,17 @@ import { timingSafeEqual } from "node:crypto";
 import { cleanEmail, createSignInCode, endSession, redeemSignInCode, sameOrigin, startSession, tooMany, userFrom, type User } from "./auth/auth.js";
 import { config } from "./config.js";
 import { sendSignInCode } from "./connectors/mail.js";
-import { db, sqliteTime } from "./db.js";
-import { feed, type FeedEvent } from "./feed.js";
+import { randomUUID } from "node:crypto";
+import { db, getState, MAX_KEPT_SEARCHES, setState, sqliteTime, touchUser } from "./db.js";
+import { feed, progressOf, type FeedEvent, type ProgressEvent } from "./feed.js";
 import { ask, NIX_VOICE } from "./connectors/claude.js";
-import { getPack, packs, publicPack } from "./packs/index.js";
+import { areaParents, getPack, packs, publicPack } from "./packs/index.js";
 import { checkListing } from "./pipeline/check.js";
 import { deliver } from "./pipeline/deliver.js";
 import { CantRead, listingFromText, listingFromUrl, parseUrl } from "./pipeline/paste.js";
 import { tick } from "./pipeline/tick.js";
 import type { AreaGuide, Listing, Verdict, Search } from "./types.js";
-import { BadInput, parseSearch, validateSearch } from "./search.js";
+import { BadInput, matchesSearch, parseSearch, validateSearch } from "./search.js";
 
 function searchOf(userId: string): Search | null {
   const row = db.prepare("SELECT data FROM searches WHERE user_id = ?").get(userId) as { data: string } | undefined;
@@ -24,28 +25,32 @@ function cityOf(given: unknown, userId: string): string {
   return searchOf(userId)?.city ?? "lagos";
 }
 
-/** The signed-in user, or a 401 already sent. */
+/** The signed-in user, or a 401 already sent. Also marks them as seen, and restarts watching if it had paused. */
 function need(req: FastifyRequest, reply: FastifyReply): User | null {
   const u = userFrom(req, reply);
-  if (!u) reply.code(401).send({ error: "signed_out", message: "Sign in to use Nix." });
+  if (!u) {
+    reply.code(401).send({ error: "signed_out", message: "Sign in to use Nix." });
+    return null;
+  }
+  if (touchUser(u.id, config.pauseAfterDays) && searchOf(u.id)) {
+    void tick((msg, extra) => req.log.error({ err: extra }, msg), u.id).catch((err) => req.log.error({ err }, "welcome-back run failed"));
+  }
   return u;
 }
 
-/** One listing in one person's feed: the shared listing and verdict, plus their own alert text. */
+type Row = { l: string; v: string; at: string; ping: string | null; saved: string | null; via: string };
+const ROW_SQL = `SELECT l.data AS l, v.data AS v, v.created_at AS at, ui.ping AS ping, ui.saved_at AS saved, ui.via AS via
+  FROM user_items ui JOIN listings l ON l.id = ui.listing_id JOIN verdicts v ON v.listing_id = ui.listing_id`;
+
+/** One listing in one person's feed: the shared listing and verdict, plus their own alert text and saved mark. */
 function feedRow(userId: string, listingId: string) {
-  return db
-    .prepare(
-      `SELECT l.data AS l, v.data AS v, v.created_at AS at, ui.ping AS ping
-       FROM user_items ui JOIN listings l ON l.id = ui.listing_id JOIN verdicts v ON v.listing_id = ui.listing_id
-       WHERE ui.user_id = ? AND ui.listing_id = ?`,
-    )
-    .get(userId, listingId) as { l: string; v: string; at: string; ping: string | null } | undefined;
+  return db.prepare(`${ROW_SQL} WHERE ui.user_id = ? AND ui.listing_id = ?`).get(userId, listingId) as Row | undefined;
 }
 
-function toItem(r: { l: string; v: string; at: string; ping: string | null }) {
+function toItem(r: Row) {
   const verdict = JSON.parse(r.v) as Verdict;
   if (r.ping) verdict.ping = r.ping;
-  return { listing: JSON.parse(r.l) as Listing, verdict, checkedAt: sqliteTime(r.at) };
+  return { listing: JSON.parse(r.l) as Listing, verdict, checkedAt: sqliteTime(r.at), saved: !!r.saved };
 }
 
 function secretOk(given: unknown): boolean {
@@ -64,6 +69,11 @@ export async function routes(app: FastifyInstance) {
 
   app.post("/tick", async (req, reply) => {
     if (!secretOk(req.headers["x-tick-secret"])) return reply.code(401).send({ error: "unauthorized" });
+    // Kept in the database, not memory: the Sprite pauses between pings and may wake cold.
+    const last = getState("last_cron_tick");
+    const since = last ? (Date.now() - Date.parse(last)) / 60_000 : Infinity;
+    if (since < config.tickMinMinutes) return { skipped: `last run ${Math.round(since)} min ago; minimum gap is ${config.tickMinMinutes} min` };
+    setState("last_cron_tick", new Date().toISOString());
     return tick((msg, extra) => req.log.error({ err: extra }, msg));
   });
 
@@ -150,20 +160,71 @@ export async function routes(app: FastifyInstance) {
     db.prepare("INSERT INTO searches (user_id, data) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = datetime('now')").run(
       u.id, JSON.stringify(search),
     );
+    // First look right away, in the background; the feed stream picks up whatever lands.
+    // Capped per hour: each run costs Apify credit, and switching back and forth shouldn't drain it.
+    if (!tooMany(`run:${u.id}`, 8)) void tick((msg, extra) => req.log.error({ err: extra }, msg), u.id).catch((err) => req.log.error({ err }, "first run failed"));
     return search;
   });
 
-  app.get("/api/feed", async (req, reply) => {
+  // view=current (default): what fits the current search, plus links they pasted. view=saved: their hearted listings.
+  // "Fits" is worked out here, not stored, so switching back to a kept search brings its listings straight back.
+  app.get<{ Querystring: { view?: string } }>("/api/feed", async (req, reply) => {
     const u = need(req, reply);
     if (!u) return;
-    const rows = db
-      .prepare(
-        `SELECT l.data AS l, v.data AS v, v.created_at AS at, ui.ping AS ping
-         FROM user_items ui JOIN listings l ON l.id = ui.listing_id JOIN verdicts v ON v.listing_id = ui.listing_id
-         WHERE ui.user_id = ? ORDER BY ui.created_at DESC LIMIT 50`,
-      )
-      .all(u.id) as { l: string; v: string; at: string; ping: string | null }[];
-    return rows.map(toItem);
+    if (req.query.view === "saved") {
+      return (db.prepare(`${ROW_SQL} WHERE ui.user_id = ? AND ui.saved_at IS NOT NULL ORDER BY ui.saved_at DESC`).all(u.id) as Row[]).map(toItem);
+    }
+    const search = searchOf(u.id);
+    const parents = search && packs[search.city] ? areaParents(packs[search.city]) : {};
+    const rows = db.prepare(`${ROW_SQL} WHERE ui.user_id = ? ORDER BY ui.created_at DESC LIMIT 500`).all(u.id) as Row[];
+    return rows
+      .filter((r) => r.via === "paste" || !search || matchesSearch(JSON.parse(r.l) as Listing, search, parents))
+      .slice(0, 50)
+      .map(toItem);
+  });
+
+  // Heart or un-heart a listing already in this person's feed.
+  app.put<{ Params: { id: string }; Body: { saved?: unknown } }>("/api/listing/:id/saved", async (req, reply) => {
+    const u = need(req, reply);
+    if (!u) return;
+    if (typeof req.body?.saved !== "boolean") return reply.code(400).send({ error: "bad_input", message: "Say whether to save it." });
+    const res = db
+      .prepare(`UPDATE user_items SET saved_at = ${req.body.saved ? "COALESCE(saved_at, datetime('now'))" : "NULL"} WHERE user_id = ? AND listing_id = ?`)
+      .run(u.id, req.params.id);
+    if (!res.changes) return reply.code(404).send({ error: "not_found", message: "That listing isn't in your feed anymore." });
+    return { saved: req.body.saved };
+  });
+
+  // Kept searches: at most 3, only the ones the person chose to keep. Switching = PUT /api/search with one of these.
+  const keptOf = (userId: string) =>
+    (db.prepare("SELECT id, data, created_at AS at FROM kept_searches WHERE user_id = ? ORDER BY created_at DESC").all(userId) as { id: string; data: string; at: string }[])
+      .map((r) => ({ id: r.id, search: JSON.parse(r.data) as Search, keptAt: sqliteTime(r.at) }));
+
+  app.get("/api/searches/kept", async (req, reply) => {
+    const u = need(req, reply);
+    if (!u) return;
+    return keptOf(u.id);
+  });
+
+  app.post("/api/searches/kept", async (req, reply) => {
+    const u = need(req, reply);
+    if (!u) return;
+    const search = searchOf(u.id);
+    if (!search) return reply.code(400).send({ error: "bad_input", message: "Tell Nix what you're looking for first." });
+    const kept = keptOf(u.id);
+    const data = JSON.stringify(search);
+    if (kept.some((k) => JSON.stringify(k.search) === data)) return kept; // already kept: nothing to do
+    if (kept.length >= MAX_KEPT_SEARCHES)
+      return reply.code(409).send({ error: "too_many", message: `You can keep ${MAX_KEPT_SEARCHES} searches. Remove one to keep this.` });
+    db.prepare("INSERT INTO kept_searches (id, user_id, data) VALUES (?, ?, ?)").run(randomUUID(), u.id, data);
+    return keptOf(u.id);
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/searches/kept/:id", async (req, reply) => {
+    const u = need(req, reply);
+    if (!u) return;
+    db.prepare("DELETE FROM kept_searches WHERE id = ? AND user_id = ?").run(req.params.id, u.id);
+    return keptOf(u.id);
   });
 
   // What the watcher is doing for this person, so the app never claims to watch when it isn't.
@@ -183,13 +244,14 @@ export async function routes(app: FastifyInstance) {
     if (!u) return;
     const search = searchOf(u.id);
     const pack = search ? packs[search.city] : undefined;
-    const last = db.prepare("SELECT at, matched, failed_sources AS failed FROM watch_runs WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(u.id) as
-      | { at: string; matched: number; failed: number }
+    const last = db.prepare("SELECT at, matched, seen, failed_sources AS failed FROM watch_runs WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(u.id) as
+      | { at: string; matched: number; seen: number; failed: number }
       | undefined;
     return {
       hasSearch: !!search,
       sources: pack?.sources.length ?? 0,
-      lastRun: last ? { at: sqliteTime(last.at), checked: last.matched, failedSources: last.failed } : null,
+      lastRun: last ? { at: sqliteTime(last.at), checked: last.matched, seen: last.seen, failedSources: last.failed } : null,
+      progress: progressOf.get(u.id) ?? null,
     };
   });
 
@@ -199,11 +261,14 @@ export async function routes(app: FastifyInstance) {
     if (!u) return;
     reply.raw.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     const send = (e: FeedEvent) => e.userId === u.id && reply.raw.write(`data: ${JSON.stringify(e.item)}\n\n`);
+    const sendProgress = (e: ProgressEvent) => e.userId === u.id && reply.raw.write(`event: progress\ndata: ${JSON.stringify(e.progress)}\n\n`);
     const ping = setInterval(() => reply.raw.write(": ping\n\n"), 25_000);
     feed.on("item", send);
+    feed.on("progress", sendProgress);
     req.raw.on("close", () => {
       clearInterval(ping);
       feed.off("item", send);
+      feed.off("progress", sendProgress);
     });
   });
 

@@ -31,6 +31,6 @@ Their search: ${JSON.stringify(search ? { areas: search.areas, beds: search.beds
       log(`ping for ${l.id} failed; delivering without one`, err); // the listing still reaches them
     }
   }
-  feed.emit("item", { userId, item: { listing: l, verdict: { ...v, ping }, checkedAt: new Date().toISOString() } });
+  feed.emit("item", { userId, item: { listing: l, verdict: { ...v, ping }, checkedAt: new Date().toISOString(), saved: false } });
   return true;
 }

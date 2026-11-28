@@ -3,4 +3,4 @@ dist
 *.db
 *.db-*
 .env
-artifact/
+artifact/backups/

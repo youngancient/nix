@@ -75,3 +75,9 @@ export function bedLabel(pack: Pack | null, beds: number | null): string {
   if (beds == null) return "Beds not stated";
   return pack?.bedOptions.find((b) => b.beds === beds)?.label ?? `${beds}-bed`;
 }
+
+/** "npc" → "Nigeria Property Centre". Pasted listings carry a hostname instead, which reads fine as is. */
+export function sourceName(pack: Pack | null, source: string): string {
+  if (source === "pasted") return "a listing you pasted";
+  return pack?.sourceLabels?.[source] ?? source;
+}

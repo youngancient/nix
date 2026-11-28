@@ -1,5 +1,5 @@
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import { IconArea, IconFeed, IconLink, IconSearch } from "./components/Icons";
+import { IconArea, IconFeed, IconHeart, IconLink, IconSearch } from "./components/Icons";
 import { CityPicker } from "./components/CityPicker";
 import { Logo } from "./components/Logo";
 import { AuthProvider, useAuth } from "./lib/auth";
@@ -17,6 +17,7 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 const NAV = [
   { to: "/search", end: true, icon: <IconSearch />, word: "Tell Nix" },
   { to: "/feed", end: false, icon: <IconFeed />, word: "Feed" },
+  { to: "/saved", end: false, icon: <IconHeart />, word: "Saved" },
   { to: "/check", end: false, icon: <IconLink />, word: "Check a link" },
   { to: "/area", end: false, icon: <IconArea />, word: "Areas" },
 ];
@@ -135,6 +136,8 @@ function Dashboard() {
               <Routes>
                 <Route path="/search" element={<TellNix />} />
                 <Route path="/feed" element={<Feed />} />
+                <Route path="/saved" element={<Feed view="saved" />} />
+                <Route path="/saved/:id" element={<Feed view="saved" />} />
                 <Route path="/listing/:id" element={<Feed />} />
                 <Route path="/area" element={<AreaGuide />} />
                 <Route path="/area/:slug" element={<AreaGuide />} />

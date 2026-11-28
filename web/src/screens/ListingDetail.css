@@ -17,3 +17,5 @@
 .qs-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .q-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .q-list li { display: grid; gap: 10px; justify-items: start; background: var(--surface); border: 2px solid var(--ink); border-radius: 18px 18px 18px 4px; padding: 14px 16px; }
+.verdict-marks { display: flex; align-items: center; justify-content: space-between; gap: 12px; justify-self: stretch; }
+.verdict-marks .stamp { margin: 0; }
