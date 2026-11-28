@@ -1,12 +1,27 @@
 import { db } from "../db.js";
-import { judge } from "../connectors/jev.js";
+import { judge, QUESTIONS, type JevAnswers } from "../connectors/jev.js";
 import type { CityPack } from "../packs/index.js";
-import type { Label, Listing, Verdict } from "../types.js";
+import type { Label, Listing, Signal, Verdict } from "../types.js";
 import { copycatCheck } from "./copycat.js";
 import { runRules } from "./rules.js";
 
 const NIXED_AT = 0.7;
 const WORTH_A_LOOK_BELOW = 0.3;
+/** A Noul above this reads as "yes" and its reason is shown to the user. */
+const YES_AT = 0.7;
+
+/**
+ * Combine evidence with a noisy-OR: each Jev answer contributes weight × probability, each
+ * flagged rule contributes its weight. One strong sign is enough to push a listing up;
+ * several weak ones add up.
+ */
+function combine(answers: JevAnswers, signals: Signal[]): number {
+  const parts = [
+    ...Object.entries(answers).map(([id, p]) => QUESTIONS[id].weight * p),
+    ...signals.filter((s) => s.flag).map((s) => s.weight),
+  ];
+  return 1 - parts.reduce((keep, e) => keep * (1 - Math.min(Math.max(e, 0), 1)), 1);
+}
 
 function label(p: number): Label {
   if (p >= NIXED_AT) return "nixed";
@@ -20,7 +35,7 @@ export function existingVerdict(listingId: string): Verdict | null {
 }
 
 /**
- * Judge one listing: rules → copycat → Jev. Verdicts are shared by everyone, so a listing
+ * Judge one listing: rules → copycat → Jev questions, combined in code. Verdicts are shared by everyone, so a listing
  * that's already been judged is reused rather than paid for again. The listing is only stored
  * once its verdict succeeds, so a failed check leaves nothing half-saved.
  */
@@ -29,12 +44,16 @@ export async function checkListing(l: Listing, pack: CityPack): Promise<Verdict>
   if (known) return known;
 
   const signals = [...runRules(l, pack), ...copycatCheck(l)];
-  const jev = await judge(l, signals);
+  const answers = await judge(l, pack);
+  const probability = combine(answers, signals);
   const verdict: Verdict = {
     listingId: l.id,
-    probability: jev.probability,
-    label: label(jev.probability),
-    reasons: [...signals.filter((s) => s.flag).map((s) => s.reason), ...jev.reasons],
+    probability,
+    label: label(probability),
+    reasons: [
+      ...signals.filter((s) => s.flag).map((s) => s.reason),
+      ...Object.entries(answers).filter(([, p]) => p >= YES_AT).map(([id]) => QUESTIONS[id].reason),
+    ],
     signals,
   };
 
