@@ -11,7 +11,7 @@ import { areaParents, getPack, packs, publicPack } from "./packs/index.js";
 import { checkListing } from "./pipeline/check.js";
 import { deliver } from "./pipeline/deliver.js";
 import { CantRead, listingFromText, listingFromUrl, parseUrl } from "./pipeline/paste.js";
-import { tick } from "./pipeline/tick.js";
+import { recentlyCovered, tick } from "./pipeline/tick.js";
 import { unsubscribeOk } from "./pipeline/alerts.js";
 import type { AreaGuide, Listing, Verdict, Search } from "./types.js";
 import { BadInput, matchesSearch, parseSearch, validateSearch } from "./search.js";
@@ -169,8 +169,9 @@ export async function routes(app: FastifyInstance) {
       u.id, JSON.stringify(search),
     );
     // First look right away, in the background; the feed stream picks up whatever lands.
-    // Capped per hour: each run costs Apify credit, and switching back and forth shouldn't drain it.
-    if (!tooMany(`run:${u.id}`, 8)) void tick((msg, extra) => req.log.error({ err: extra }, msg), u.id).catch((err) => req.log.error({ err }, "first run failed"));
+    // Skipped when these areas were fetched in the last hour with filters at least as wide (e.g. switching back to a
+    // kept search): the feed already has what a new fetch would find. Capped per hour too: each run costs Apify credit.
+    if (!recentlyCovered(search) && !tooMany(`run:${u.id}`, 8)) void tick((msg, extra) => req.log.error({ err: extra }, msg), u.id).catch((err) => req.log.error({ err }, "first run failed"));
     return search;
   });
 

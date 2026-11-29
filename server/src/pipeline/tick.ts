@@ -1,17 +1,41 @@
-import { db, pruneFeeds } from "../db.js";
+import { db, getState, pruneFeeds, setState } from "../db.js";
 import { config } from "../config.js";
 import { runActor } from "../connectors/apify.js";
 import { getPack, packs } from "../packs/index.js";
 import type { Listing, Search } from "../types.js";
 import { matchesSearch } from "../search.js";
 import { setProgress } from "../feed.js";
-import { checkListing, existingVerdict } from "./check.js";
+import { checkListing, existingVerdict, refreshListing } from "./check.js";
 import { deliver } from "./deliver.js";
 import { normalize } from "./normalize.js";
 import { nearMisses } from "./hints.js";
 import { sendAlerts } from "./alerts.js";
 
 let running = false;
+
+/** A save-triggered run is skipped when every area was fetched this recently, with filters at least as wide. */
+const FRESH_MINUTES = 60;
+type Fetched = { at: string; beds: number; maxPrice: number };
+const fetchedKey = (city: string, source: string, area: string) => `fetched:${city}:${source}:${area}`;
+
+/**
+ * Was this search already covered by a fetch in the last hour? Every area, from every source, must have been
+ * fetched with a price cap at least as high and a bedroom minimum at least as low: then the listings it found
+ * include everything this search could match, and the feed already shows them. Kept in the database, so it
+ * holds across a Sprite pause.
+ */
+export function recentlyCovered(search: Search): boolean {
+  const pack = packs[search.city];
+  if (!pack?.sources.length) return false;
+  return search.areas.every((area) =>
+    pack.sources.every((s) => {
+      const raw = getState(fetchedKey(search.city, s.name, area));
+      if (!raw) return false;
+      const f = JSON.parse(raw) as Fetched;
+      return Date.now() - Date.parse(f.at) < FRESH_MINUTES * 60_000 && f.maxPrice >= search.budgetPerYear && f.beds <= search.beds;
+    }),
+  );
+}
 // Runs asked for while another was going: "all" (the cron) or user ids (just saved a search). Run once the current one ends.
 let queued: "all" | Set<string> | null = null;
 
@@ -82,6 +106,7 @@ export async function tick(log: (msg: string, extra?: unknown) => void, onlyUser
           let items: Record<string, any>[];
           try {
             items = await runActor(source.actorId, source.buildInput(area, f.beds, f.maxPrice));
+            setState(fetchedKey(city, source.name, area), JSON.stringify({ at: new Date().toISOString(), beds: f.beds, maxPrice: f.maxPrice } satisfies Fetched));
           } catch (err) {
             log(`source ${source.name} / ${area} failed`, err); // one bad source never stops the rest
             (failedAreas.get(city) ?? failedAreas.set(city, new Set()).get(city)!).add(area);
@@ -91,6 +116,7 @@ export async function tick(log: (msg: string, extra?: unknown) => void, onlyUser
           for (const p of watching) seen.set(p.userId, (seen.get(p.userId) ?? 0) + items.length);
           for (const item of items) {
             const l: Listing = normalize(source.name, item, pack);
+            refreshListing(l); // no-op for a listing never seen before
             const who = people.filter((p) => p.search.city === city && matchesSearch(l, p.search, parents));
             if (!who.length) continue;
             for (const p of who) {

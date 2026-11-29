@@ -79,7 +79,6 @@ function SearchForm({ pack }: { pack: Pack }) {
 
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const areaOptions = pack.areas.map((a) => a.slug);
-  const pickHint = draft.areas.length ? "" : ` Pick a ${pack.name} area below.`;
   const mustOptions = [...new Set([...pack.mustHaves, ...draft.mustHaves])];
 
   return (
@@ -121,10 +120,10 @@ function SearchForm({ pack }: { pack: Pack }) {
           <div className="speech stack">
             {unknown.map((u) => {
               const name = u.name.replace(/\b\w/g, (c) => c.toUpperCase());
-              if (u.outside) return <p key={u.name}>Nix only covers {pack.name} for now, so it can't search in {name}.{pickHint}</p>;
+              if (u.outside) return <p key={u.name}>Nix only covers {pack.name} for now, so it can't search in {name}.</p>;
               return (
                 <div key={u.name} className="stack">
-                  <p>{name} isn't on Nix's {pack.name} list yet.{u.nearest.length ? " Closest:" : pickHint}</p>
+                  <p>{name} isn't on Nix's {pack.name} list yet.{u.nearest.length ? " Closest:" : ""}</p>
                   {u.nearest.length > 0 && (
                     <div className="chips">
                       {u.nearest.map((slug) => (

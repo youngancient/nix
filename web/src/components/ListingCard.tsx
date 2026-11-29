@@ -7,10 +7,6 @@ import { Stamp } from "./Stamp";
 import "./Stamp.css";
 import "./ListingCard.css";
 
-export function riskWords(p: number) {
-  return `${Math.round(p * 100)}% scam risk`;
-}
-
 export function ListingCard({ item, selected = false, onSaved, base = "/listing" }: { item: FeedItem; selected?: boolean; onSaved?: (saved: boolean) => void; base?: string }) {
   const { pack } = usePack();
   const { listing: l, verdict: v } = item;
@@ -26,7 +22,7 @@ export function ListingCard({ item, selected = false, onSaved, base = "/listing"
       </h3>
       <p className="ticket-price">{formatRent(pack, l.pricePerYear)}</p>
       <p className="ticket-line">{line}</p>
-      <p className="ticket-foot small muted">From {sourceName(pack, l.source)}, {riskWords(v.probability)}{item.checkedAt && `, checked ${ago(item.checkedAt)}`}</p>
+      <p className="ticket-foot small muted">{sourceName(pack, l.source)}{item.checkedAt && ` · ${ago(item.checkedAt)}`}</p>
     </article>
   );
 }

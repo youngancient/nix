@@ -39,6 +39,16 @@ function label(p: number): Label {
   return "caution";
 }
 
+/**
+ * A listing already stored was fetched again: keep its facts fresh (phones, agent, photos, price) so the
+ * contact buttons and feed show what the site says now. The verdict is left alone, so this costs nothing.
+ */
+export function refreshListing(l: Listing): void {
+  db.prepare("UPDATE listings SET url = ?, area = ?, beds = ?, price_per_year = ?, data = ? WHERE id = ?").run(
+    l.url, l.area, l.beds, l.pricePerYear, JSON.stringify(l), l.id,
+  );
+}
+
 export function existingVerdict(listingId: string): Verdict | null {
   const row = db.prepare("SELECT data FROM verdicts WHERE listing_id = ?").get(listingId) as { data: string } | undefined;
   return row ? (JSON.parse(row.data) as Verdict) : null;
