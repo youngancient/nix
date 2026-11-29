@@ -22,7 +22,9 @@ export interface Status {
 }
 
 export interface Search { city: string; areas: string[]; budgetPerYear: number; beds: number; mustHaves: string[]; firstTimer: boolean }
-export interface ParsedSearch { search: Partial<Search>; readback: string; missing: ("areas" | "budget" | "beds")[] }
+/** A place Nix can't search: outside the city, or a neighbourhood not on the pack's list (with covered ones nearby). */
+export interface UnknownPlace { name: string; outside: boolean; nearest: string[] }
+export interface ParsedSearch { search: Partial<Search>; readback: string; missing: ("areas" | "budget" | "beds")[]; unknownPlaces: UnknownPlace[] }
 
 export interface Pack {
   id: string;

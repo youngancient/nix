@@ -10,7 +10,8 @@ export class ApiError extends Error {
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
+    // Only say "JSON" when there is a body: Fastify rejects an empty body sent as application/json with a 400.
+    r = await fetch(path, { ...init, headers: { ...(init?.body != null && { "content-type": "application/json" }), ...init?.headers } });
   } catch {
     throw new ApiError(0, "offline", "You seem to be offline. Check your connection and try again.");
   }

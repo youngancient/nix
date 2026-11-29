@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { parseSearch, saveSearch } from "../api";
 import { PackGate } from "../components/PackGate";
 import { areaName, compactMoney, usePack } from "../lib/pack";
-import type { Pack, Search } from "../types";
+import type { Pack, Search, UnknownPlace } from "../types";
 import { Mascot } from "../components/Mascot";
 import { usePointerLook } from "../lib/usePointerLook";
 import "./TellNix.css";
@@ -23,7 +23,7 @@ function SearchForm({ pack }: { pack: Pack }) {
   const perYear = pack.rentPeriod === "month" ? 12 : 1;
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<Draft>(() => fromSearch(search?.city === pack.id ? search : null));
-  const [extraAreas, setExtraAreas] = useState<string[]>([]);
+  const [unknown, setUnknown] = useState<UnknownPlace[]>([]);
   const [readback, setReadback] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<string | null>(null);
@@ -44,10 +44,11 @@ function SearchForm({ pack }: { pack: Pack }) {
     setReadError(null);
     try {
       const r = await parseSearch(text, pack.id);
-      const known = new Set(pack.areas.map((a) => a.slug));
-      setExtraAreas((x) => [...new Set([...x, ...(r.search.areas ?? []).filter((a) => !known.has(a))])]);
+      const places = r.unknownPlaces ?? [];
+      setUnknown(places);
       setDraft((d) => ({
-        areas: r.search.areas?.length ? r.search.areas : d.areas,
+        // Named only places Nix can't cover (e.g. China): clear the old areas so saving can't keep them by accident.
+        areas: r.search.areas?.length ? r.search.areas : places.length ? [] : d.areas,
         budgetPerYear: r.search.budgetPerYear ?? d.budgetPerYear,
         beds: r.search.beds ?? d.beds,
         mustHaves: r.search.mustHaves?.length ? r.search.mustHaves : d.mustHaves,
@@ -77,7 +78,8 @@ function SearchForm({ pack }: { pack: Pack }) {
   }
 
   const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-  const areaOptions = [...pack.areas.map((a) => a.slug), ...extraAreas];
+  const areaOptions = pack.areas.map((a) => a.slug);
+  const pickHint = draft.areas.length ? "" : ` Pick a ${pack.name} area below.`;
   const mustOptions = [...new Set([...pack.mustHaves, ...draft.mustHaves])];
 
   return (
@@ -113,7 +115,32 @@ function SearchForm({ pack }: { pack: Pack }) {
       </form>
 
       <div aria-live="polite" className="stack">
-        {readback && <p className="speech">{readback}</p>}
+        {unknown.length > 0 ? (
+          // One reply, written here rather than by Claude, when a place isn't covered: otherwise Claude's readback
+          // and the "can't search there" note say the same thing twice.
+          <div className="speech stack">
+            {unknown.map((u) => {
+              const name = u.name.replace(/\b\w/g, (c) => c.toUpperCase());
+              if (u.outside) return <p key={u.name}>Nix only covers {pack.name} for now, so it can't search in {name}.{pickHint}</p>;
+              return (
+                <div key={u.name} className="stack">
+                  <p>{name} isn't on Nix's {pack.name} list yet.{u.nearest.length ? " Closest:" : pickHint}</p>
+                  {u.nearest.length > 0 && (
+                    <div className="chips">
+                      {u.nearest.map((slug) => (
+                        <button key={slug} type="button" className="chip" aria-pressed={draft.areas.includes(slug)} onClick={() => setDraft({ ...draft, areas: toggle(draft.areas, slug) })}>
+                          {areaName(pack, slug)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          readback && <p className="speech">{readback}</p>
+        )}
         {readError && <ErrorNote compact title="Nix couldn't read that">{readError}</ErrorNote>}
       </div>
 
