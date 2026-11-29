@@ -37,13 +37,17 @@ export async function tick(log: (msg: string, extra?: unknown) => void, onlyUser
       ? db.prepare("SELECT user_id, data FROM searches WHERE user_id = ?").all(onlyUser)
       : // The cron only watches for people who've opened Nix lately: an unread feed still costs Apify and Jev credit.
         db
-          .prepare("SELECT s.user_id, s.data FROM searches s JOIN users u ON u.id = s.user_id WHERE u.last_seen_at >= datetime('now', ?)")
+          .prepare("SELECT s.user_id, s.data FROM searches s JOIN users u ON u.id = s.user_id WHERE u.last_seen_at IS NULL OR u.last_seen_at >= datetime('now', ?)")
           .all(`-${config.pauseAfterDays} days`);
     const people = (rows as { user_id: string; data: string }[]).map((r) => ({
       userId: r.user_id,
       search: JSON.parse(r.data) as Search,
     }));
-    if (!people.length) return { skipped: "no searches yet" };
+    if (!people.length) {
+      // A queued run for someone set them to "looking": end it, or their feed shows a loader forever.
+      if (onlyUser) setProgress(onlyUser, { state: "done", areas: [], seen: 0, matched: 0 });
+      return { skipped: "no searches yet" };
+    }
     if (!onlyUser) pruneFeeds(); // the cron run tidies feeds: unsaved items past 30 days go
     active = people.map((p) => p.userId);
     for (const p of people) setProgress(p.userId, { state: "looking", areas: p.search.areas, seen: 0, matched: 0 });

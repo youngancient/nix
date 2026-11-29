@@ -74,7 +74,14 @@ export async function routes(app: FastifyInstance) {
     const since = last ? (Date.now() - Date.parse(last)) / 60_000 : Infinity;
     if (since < config.tickMinMinutes) return { skipped: `last run ${Math.round(since)} min ago; minimum gap is ${config.tickMinMinutes} min` };
     setState("last_cron_tick", new Date().toISOString());
-    return tick((msg, extra) => req.log.error({ err: extra }, msg));
+    try {
+      return await tick((msg, extra) => req.log.error({ err: extra }, msg));
+    } catch (err) {
+      // The run failed: put the last-run time back so the next ping retries, instead of skipping for hours.
+      if (last) setState("last_cron_tick", last);
+      else db.prepare("DELETE FROM app_state WHERE key = 'last_cron_tick'").run();
+      throw err;
+    }
   });
 
   app.get("/api/packs", async () => Object.values(packs).map(publicPack));
