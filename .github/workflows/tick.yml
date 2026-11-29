@@ -1,0 +1,24 @@
+# Starts one watcher run on the deployed Sprite. A Sprite has no built-in cron, and this request wakes it.
+# The server skips pings that arrive sooner than TICK_MIN_MINUTES after the last run, so an extra one is harmless.
+# Needs the repo secret TICK_SECRET, the same value as TICK_SECRET in the Sprite's .env.
+name: tick
+
+on:
+  schedule:
+    - cron: "17 */3 * * *" # every 3 hours, off the top of the hour (GitHub may run it a few minutes late)
+  workflow_dispatch: {} # run it by hand from the Actions tab
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Ping /tick
+        env:
+          TICK_SECRET: ${{ secrets.TICK_SECRET }}
+        run: |
+          code=$(curl -sS -o body.json -w "%{http_code}" --max-time 840 \
+            -X POST "https://nix-b6way.sprites.app/tick" \
+            -H "x-tick-secret: $TICK_SECRET")
+          cat body.json; echo
+          test "$code" = "200"

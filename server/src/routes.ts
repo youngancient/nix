@@ -281,7 +281,8 @@ export async function routes(app: FastifyInstance) {
     const u = need(req, reply);
     if (!u) return;
     const search = searchOf(u.id);
-    const pack = search ? packs[search.city] : undefined;
+    // No search yet still has a city (the default): links from its sources can be read before anyone saves a search.
+    const pack = packs[cityOf(search?.city, u.id)];
     const last = db.prepare("SELECT at, matched, seen, failed_sources AS failed FROM watch_runs WHERE user_id = ? ORDER BY id DESC LIMIT 1").get(u.id) as
       | { at: string; matched: number; seen: number; failed: number }
       | undefined;
