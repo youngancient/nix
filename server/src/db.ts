@@ -164,3 +164,15 @@ export function touchUser(userId: string, pauseAfterDays: number): boolean {
   db.prepare("UPDATE users SET last_seen_at = datetime('now') WHERE id = ?").run(userId);
   return Date.now() - last > pauseAfterDays * 86_400_000;
 }
+
+// Alert emails. users.alerts_on: on by default, off via the in-app toggle or the email's unsubscribe link.
+// users.last_alert_at: for the 12-hour cap. user_items.alerted_at: each listing is emailed at most once.
+if (!(db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'alerts_on'").get())) {
+  db.exec("ALTER TABLE users ADD COLUMN alerts_on INTEGER NOT NULL DEFAULT 1");
+  db.exec("ALTER TABLE users ADD COLUMN last_alert_at TEXT");
+}
+if (!(db.prepare("SELECT 1 FROM pragma_table_info('user_items') WHERE name = 'alerted_at'").get())) {
+  db.exec("ALTER TABLE user_items ADD COLUMN alerted_at TEXT");
+  // Everything already in feeds counts as told, so turning alerts on doesn't email a backlog.
+  db.exec("UPDATE user_items SET alerted_at = datetime('now')");
+}

@@ -34,6 +34,13 @@ export interface CityPack {
   id: string;
   currency: string;
   phone: PhoneRules;
+  /**
+   * Common places people search that aren't covered areas (slug → nearest covered slugs). Used for the
+   * "Closest:" suggestions so they're always the same; places not listed fall back to the parser's guess.
+   */
+  nearby?: Record<string, string[]>;
+  /** IANA time zone, for quiet hours on alert emails. */
+  timeZone: string;
   /** Finds a rent amount with its local currency mark in pasted text, e.g. "₦1.2m per annum". */
   pricePattern: RegExp;
   meta: PackMeta;

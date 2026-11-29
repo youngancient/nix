@@ -1,0 +1,18 @@
+.confirm {
+  width: min(440px, calc(100vw - 32px)); padding: 0; color: var(--ink);
+  background: var(--surface); border: var(--line); border-radius: var(--r-card); box-shadow: var(--lift);
+}
+.confirm::backdrop { background: rgb(28 21 72 / 0.45); }
+.confirm-body { display: grid; gap: 14px; padding: 22px 22px 18px; }
+.confirm h2 { font: 800 var(--t-lg)/1.15 var(--font-display); margin: 0; }
+.confirm-text { display: grid; gap: 8px; line-height: 1.45; }
+.confirm-text p, .confirm-text ul { margin: 0; }
+.confirm-text ul { padding-left: 1.1em; display: grid; gap: 4px; }
+.confirm--warn { border-color: var(--bad); }
+.confirm--warn h2 { color: var(--bad); }
+.confirm-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.btn--warn { background: var(--bad); color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .confirm[open] { animation: confirm-in var(--stamp-in) ease-out; }
+  @keyframes confirm-in { from { transform: translateY(8px) scale(0.98); opacity: 0; } }
+}

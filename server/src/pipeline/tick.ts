@@ -9,6 +9,7 @@ import { checkListing, existingVerdict } from "./check.js";
 import { deliver } from "./deliver.js";
 import { normalize } from "./normalize.js";
 import { nearMisses } from "./hints.js";
+import { sendAlerts } from "./alerts.js";
 
 let running = false;
 // Runs asked for while another was going: "all" (the cron) or user ids (just saved a search). Run once the current one ends.
@@ -127,7 +128,9 @@ export async function tick(log: (msg: string, extra?: unknown) => void, onlyUser
       setProgress(p.userId, { ...done, hints });
     }
     active = [];
-    return { people: people.length, checked, delivered };
+    // Cron runs only: someone who just saved a search is watching the feed live already.
+    const alerts = onlyUser ? undefined : await sendAlerts(people, packs, log).catch((err) => (log("alerts failed", err), undefined));
+    return { people: people.length, checked, delivered, alerts };
   } finally {
     for (const id of active) setProgress(id, { state: "done", areas: [], seen: 0, matched: 0 });
     running = false;

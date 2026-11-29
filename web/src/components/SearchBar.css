@@ -10,3 +10,7 @@
 .kept-x { padding: 0 12px; font-size: 1.2rem; border-left: 2px solid var(--ink); }
 .kept-go:hover, .kept-x:hover { background: var(--sticker); }
 .kept-go:focus-visible, .kept-x:focus-visible { outline: 3px solid var(--pop); outline-offset: -3px; }
+.searchbar-email { margin: 0; color: var(--ink-soft); }
+.searchbar-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--pop); text-decoration: underline; cursor: pointer; min-height: 32px; }
+.searchbar-link:disabled { opacity: 0.6; cursor: default; }
+.searchbar-link:focus-visible { outline: 3px solid var(--pop); outline-offset: 2px; border-radius: 4px; }

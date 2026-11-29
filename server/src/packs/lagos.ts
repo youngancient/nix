@@ -10,7 +10,7 @@ const NPC_MAX_ITEMS = 10;
  * memo23/nigeriapropertycentre-scraper: honours price/bed filters (tested 2026-11-28) and accepts
  * single property URLs in startUrls, which paste-a-link uses. matchesSearch still filters after.
  */
-// Site paths for areas nested under a parent; the rest are lagos/<slug>. All 12 checked live 2026-11-28.
+// Site paths for areas nested under a parent; the rest are lagos/<slug>. Checked live 2026-11-28 (Shomolu 2026-11-29).
 const NPC_PATHS: Record<string, string> = {
   akoka: "lagos/yaba/akoka",
   ogba: "lagos/ikeja/ogba",
@@ -43,6 +43,27 @@ const SOURCES = [
 export const lagos: CityPack = {
   id: "lagos",
   currency: "NGN",
+  timeZone: "Africa/Lagos",
+  // The places people most often type that aren't covered areas. Keep it short: anything else uses the parser's guess.
+  nearby: {
+    ilupeju: ["gbagada", "ikeja", "surulere"],
+    maryland: ["ikeja", "gbagada"],
+    anthony: ["gbagada", "ikeja"],
+    bariga: ["shomolu", "gbagada", "akoka"], // on NPC, Bariga sits inside Shomolu
+    "ebute-metta": ["yaba", "surulere"],
+    mushin: ["surulere", "yaba"],
+    oshodi: ["ikeja", "surulere"],
+    isolo: ["surulere", "ikeja", "festac"],
+    "amuwo-odofin": ["festac"],
+    ojodu: ["ogba", "magodo", "ikeja"],
+    ojota: ["magodo", "gbagada", "ogba"],
+    ketu: ["magodo", "gbagada", "ogba"],
+    agege: ["ogba", "ikeja"],
+    obalende: ["ikoyi", "victoria-island"],
+    oniru: ["victoria-island", "lekki-phase-1", "ikoyi"],
+    chevron: ["lekki-phase-1", "ajah"],
+    sangotedo: ["ajah"],
+  },
   // 0803 123 4567 locally, +234 803 123 4567 internationally. Mobiles start 70x/80x/81x/90x/91x.
   // ₦ / NGN / N before the number. Case-sensitive on purpose: a bare "n 2" inside "in 2-bed" must not read as a price.
   pricePattern: /(?:₦|\bNGN|\bN(?=\s?\d))\s?\d[\d,.]*\s*(?:m|k|million|thousand)?(?:\s*(?:per|\/|a)\s*(?:year|annum|yr|month|mo))?/,
@@ -55,6 +76,7 @@ export const lagos: CityPack = {
       { slug: "yaba", name: "Yaba" },
       { slug: "akoka", name: "Akoka", within: "yaba" },
       { slug: "surulere", name: "Surulere" },
+      { slug: "shomolu", name: "Shomolu" },
       { slug: "gbagada", name: "Gbagada" },
       { slug: "ikeja", name: "Ikeja" },
       { slug: "ogba", name: "Ogba", within: "ikeja" },

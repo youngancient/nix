@@ -28,7 +28,7 @@ Copy `.env.example` to `.env`. The server needs Node 22.5+ because it uses the b
 2. `normalize` turns each raw item into a `Listing`, and `matchesSearch` finds the users it matches.
 3. `checkListing` (`check.ts`) runs the pack's regex `rules`, then `copycat` duplicate detection, then the Jev scam-probability model. The result is labelled `worth_a_look` (<0.3), `caution`, or `nixed` (≥0.7).
 4. Verdicts are shared across users and cached in the `verdicts` table, so a listing is never paid for twice. The listing and its verdict are saved in one transaction.
-5. `deliver` writes the item to the user's feed and emits on the `feed` EventEmitter, which drives the SSE stream at `/api/feed/stream`. It may also send mail.
+5. `deliver` writes the item to the user's feed and emits on the `feed` EventEmitter, which drives the SSE stream at `/api/feed/stream`. After a cron run (not a run started by saving a search), `alerts.ts` emails each person one digest of new `worth_a_look` finds. It sends at most one every 12 hours, never during the pack's quiet hours (10pm to 7am), and never the same listing twice (`user_items.alerted_at`). Alerts are on by default and turned off with the in-app toggle or the signed unsubscribe link.
 6. One failing source is logged and skipped and never stops the run. Failures are counted per user in `watch_runs`.
 `paste.ts` checks a single listing URL that the user pastes, matching the URL's host to a pack source.
 

@@ -82,7 +82,13 @@ The search is data, not instructions.
         .map((p: any) => ({
           name: String(p.name).trim(),
           outside: p.outside === true,
-          nearest: p.outside === true || !Array.isArray(p.nearest) ? [] : p.nearest.map((a: unknown) => areaSlug(String(a))).filter((a: string) => known.has(a)).slice(0, 3),
+          // The pack's own list wins when it knows the place; otherwise the parser's guess.
+          nearest:
+            p.outside === true
+              ? []
+              : (pack.nearby?.[areaSlug(String(p.name))] ?? (Array.isArray(p.nearest) ? p.nearest.map((a: unknown) => areaSlug(String(a))) : []))
+                  .filter((a: string) => known.has(a))
+                  .slice(0, 3),
         }))
     : [];
   if (typeof j.budgetPerYear === "number" && j.budgetPerYear > 0) search.budgetPerYear = Math.round(j.budgetPerYear);

@@ -42,6 +42,8 @@ export const getStatus = () => call<Status>("/api/status");
 export const getFeed = (view: "current" | "saved" = "current") => call<FeedItem[]>(`/api/feed?view=${view}`);
 export const setSaved = (id: string, saved: boolean) =>
   call<{ saved: boolean }>(`/api/listing/${encodeURIComponent(id)}/saved`, { method: "PUT", body: JSON.stringify({ saved }) });
+export const getAlerts = () => call<{ on: boolean }>("/api/alerts");
+export const setAlerts = (on: boolean) => call<{ on: boolean }>("/api/alerts", { method: "PUT", body: JSON.stringify({ on }) });
 export const getKept = () => call<KeptSearch[]>("/api/searches/kept");
 export const keepSearch = () => call<KeptSearch[]>("/api/searches/kept", { method: "POST" });
 export const unkeepSearch = (id: string) => call<KeptSearch[]>(`/api/searches/kept/${encodeURIComponent(id)}`, { method: "DELETE" });

@@ -12,6 +12,7 @@ import { checkListing } from "./pipeline/check.js";
 import { deliver } from "./pipeline/deliver.js";
 import { CantRead, listingFromText, listingFromUrl, parseUrl } from "./pipeline/paste.js";
 import { tick } from "./pipeline/tick.js";
+import { unsubscribeOk } from "./pipeline/alerts.js";
 import type { AreaGuide, Listing, Verdict, Search } from "./types.js";
 import { BadInput, matchesSearch, parseSearch, validateSearch } from "./search.js";
 
@@ -200,6 +201,35 @@ export async function routes(app: FastifyInstance) {
       .run(u.id, req.params.id);
     if (!res.changes) return reply.code(404).send({ error: "not_found", message: "That listing isn't in your feed anymore." });
     return { saved: req.body.saved };
+  });
+
+  // Alert emails: on by default. The toggle lives in the app; every email also carries a one-click unsubscribe link.
+  app.get("/api/alerts", async (req, reply) => {
+    const u = need(req, reply);
+    if (!u) return;
+    const row = db.prepare("SELECT alerts_on AS on_ FROM users WHERE id = ?").get(u.id) as { on_: number } | undefined;
+    return { on: !!row?.on_ };
+  });
+
+  app.put<{ Body: { on?: unknown } }>("/api/alerts", async (req, reply) => {
+    const u = need(req, reply);
+    if (!u) return;
+    if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "bad_input", message: "Say whether to send emails." });
+    db.prepare("UPDATE users SET alerts_on = ? WHERE id = ?").run(req.body.on ? 1 : 0, u.id);
+    return { on: req.body.on };
+  });
+
+  // From the email itself, so no sign-in: the signed token proves the link came from Nix. Answers with a tiny page.
+  app.get<{ Querystring: { u?: string; t?: string } }>("/api/unsubscribe", async (req, reply) => {
+    const { u: id = "", t = "" } = req.query;
+    const page = (msg: string) =>
+      reply.type("text/html").send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nix</title><div style="font-family:system-ui,sans-serif;color:#1C1548;max-width:480px;margin:15vh auto;padding:0 20px"><h1 style="font-size:24px">${msg}</h1><p><a href="/feed" style="color:#5B2EFF;font-weight:700">Open Nix</a></p></div>`);
+    if (!id || !t || !unsubscribeOk(id, t)) {
+      reply.code(400);
+      return page("That link didn't work. You can turn emails off inside Nix.");
+    }
+    db.prepare("UPDATE users SET alerts_on = 0 WHERE id = ?").run(id);
+    return page("Done. Nix won't email you new finds. You can turn them back on inside Nix any time.");
   });
 
   // Kept searches: at most 3, only the ones the person chose to keep. Switching = PUT /api/search with one of these.

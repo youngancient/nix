@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getKept, keepSearch, saveSearch, unkeepSearch } from "../api";
+import { getAlerts, getKept, keepSearch, saveSearch, setAlerts, unkeepSearch } from "../api";
 import { areaName, bedLabel, formatRent, usePack } from "../lib/pack";
 import type { KeptSearch, Pack, Search } from "../types";
+import { useAuth } from "../lib/auth";
+import { ConfirmDialog } from "./ConfirmDialog";
 import "./SearchBar.css";
 
 /** "Surulere · 2-bed · under ₦1.5m/yr" */
@@ -79,9 +81,75 @@ export function SearchBar() {
           </ul>
         </div>
       )}
-      {isKept && kept.length > 0 && <p className="small muted">Kept. Switch back to it any time.</p>}
+      <EmailLine />
       {!isKept && kept.length >= MAX_KEPT && <p className="small muted">You're keeping {MAX_KEPT} searches. Remove one with × to keep this one.</p>}
       {note && <p className="small">{note}</p>}
     </section>
+  );
+}
+
+/** "Emailing you new finds · Turn off": a status line. Tapping it asks first, with what turning on or off means. */
+function EmailLine() {
+  const { auth } = useAuth();
+  const { pack } = usePack();
+  const email = auth.status === "signed_in" ? auth.email : null;
+  const [on, setOn] = useState<boolean | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    getAlerts().then((r) => setOn(r.on)).catch(() => setOn(null));
+  }, []);
+  if (on == null) return null;
+
+  const flip = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setOn((await setAlerts(!on)).on);
+      setAsking(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <p className="searchbar-email small">
+        <span aria-hidden="true">✉</span> {on ? "Emailing you new finds" : "Email me new finds"}
+        {" · "}
+        <button type="button" className="searchbar-link" onClick={() => { setError(null); setAsking(true); }}>{on ? "Turn off" : "Turn on"}</button>
+      </p>
+
+      {on ? (
+        <ConfirmDialog
+          open={asking} tone="warn" busy={busy}
+          title="Stop emailing new finds?"
+          confirm="Turn off emails" cancel="Keep them on"
+          onConfirm={flip} onCancel={() => setAsking(false)}
+        >
+          <p>Nix keeps watching, but you'll only see new places when you open Nix yourself.</p>
+          <p>Good places{pack ? ` in ${pack.name}` : ""} can go within a day or two, so you may hear about them late.</p>
+          {error && <p className="city-error">{error}</p>}
+        </ConfirmDialog>
+      ) : (
+        <ConfirmDialog
+          open={asking} busy={busy}
+          title="Email you new finds?"
+          confirm="Turn on emails" cancel="Not now"
+          onConfirm={flip} onCancel={() => setAsking(false)}
+        >
+          <p>Nix will email{email ? <> <strong>{email}</strong></> : " you"} when it finds places that fit your search.</p>
+          <ul>
+            <li>Only places worth a look. Never ones Nix thinks are scams.</li>
+            <li>At most one email every 12 hours, and never between 10pm and 7am.</li>
+            <li>Every email has a link to stop them.</li>
+          </ul>
+          {error && <p className="city-error">{error}</p>}
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
