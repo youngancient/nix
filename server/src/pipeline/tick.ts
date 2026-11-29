@@ -11,7 +11,15 @@ import { normalize } from "./normalize.js";
 import { nearMisses } from "./hints.js";
 import { sendAlerts } from "./alerts.js";
 
-let running = false;
+/**
+ * The run in progress, if any. A Sprite freezes the process while it sleeps, so a run started by saving a search
+ * (nobody holding a request open) can stop partway and only crawl forward on each wake. Past STALE_MINUTES it's
+ * treated as abandoned: it no longer blocks new runs, and when it does end it leaves the newer run's state alone.
+ */
+let current: { id: number; started: number; done: Promise<void> } | null = null;
+let nextId = 0;
+const STALE_MINUTES = 15;
+const busy = () => current !== null && Date.now() - current.started < STALE_MINUTES * 60_000;
 
 /** A save-triggered run is skipped when every area was fetched this recently, with filters at least as wide. */
 const FRESH_MINUTES = 60;
@@ -36,8 +44,8 @@ export function recentlyCovered(search: Search): boolean {
     }),
   );
 }
-// Runs asked for while another was going: "all" (the cron) or user ids (just saved a search). Run once the current one ends.
-let queued: "all" | Set<string> | null = null;
+// People who saved a search while another run was going. Their runs start once it ends.
+let queued: Set<string> | null = null;
 
 /**
  * One watcher run for everyone. Each (city, source, area) is fetched once, using the loosest
@@ -46,16 +54,21 @@ let queued: "all" | Set<string> | null = null;
  * (used right after they save a search, so the feed fills without waiting for the cron).
  */
 export async function tick(log: (msg: string, extra?: unknown) => void, onlyUser?: string) {
-  if (running) {
-    if (!onlyUser || queued === "all") queued = "all";
-    else {
-      queued ??= new Set();
-      queued.add(onlyUser);
-    }
-    if (onlyUser) setProgress(onlyUser, { state: "looking", areas: [], seen: 0, matched: 0 });
+  // The cron waits for the run in progress instead of queueing: its request stays open, which keeps the
+  // Sprite awake until the run (and the alert emails) are done.
+  // It stops waiting once that run goes stale.
+  while (!onlyUser && busy()) {
+    const left = current!.started + STALE_MINUTES * 60_000 - Date.now();
+    await Promise.race([current!.done, new Promise((r) => setTimeout(r, Math.max(left, 0)))]);
+  }
+  if (onlyUser && busy()) {
+    (queued ??= new Set()).add(onlyUser);
+    setProgress(onlyUser, { state: "looking", areas: [], seen: 0, matched: 0 });
     return { queued: true };
   }
-  running = true;
+  const id = ++nextId;
+  let finish!: () => void;
+  current = { id, started: Date.now(), done: new Promise<void>((r) => (finish = r)) };
   let active: string[] = []; // people whose progress must end as "done" even if the run throws
   try {
     const rows = onlyUser
@@ -159,10 +172,11 @@ export async function tick(log: (msg: string, extra?: unknown) => void, onlyUser
     return { people: people.length, checked, delivered, alerts };
   } finally {
     for (const id of active) setProgress(id, { state: "done", areas: [], seen: 0, matched: 0 });
-    running = false;
+    finish();
+    if (current?.id !== id) return; // this run was abandoned as stale; a newer run owns the state now
+    current = null;
     const next = queued;
     queued = null;
-    if (next === "all") void tick(log).catch((err) => log("queued run failed", err));
-    else if (next) for (const id of next) void tick(log, id).catch((err) => log("queued run failed", err));
+    if (next) for (const id of next) void tick(log, id).catch((err) => log("queued run failed", err));
   }
 }
