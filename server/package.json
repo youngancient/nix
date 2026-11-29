@@ -1,6 +1,7 @@
 {
   "name": "@nix/server",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "tsx watch --include ../.env --env-file-if-exists=../.env src/index.ts",

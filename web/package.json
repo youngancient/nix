@@ -1,6 +1,7 @@
 {
   "name": "@nix/web",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
