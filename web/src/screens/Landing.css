@@ -29,8 +29,12 @@
 .demo-live { white-space: nowrap; }
 .demo-tally b { color: var(--ink); background: var(--sticker); border-radius: 6px; padding: 0 6px; margin: 0 4px 0 8px; font-family: var(--font-display); font-variant-numeric: tabular-nums; }
 
-.demo-stack { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; align-content: start; min-height: 520px; }
-@media (min-width: 960px) { .demo-stack { min-height: 486px; } }
+.demo-stack { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; align-content: start;
+  /* A fixed height: card text wraps differently on each step, and the hero must not grow and shrink with it.
+     The oldest card runs off the bottom under a fade instead. */
+  height: 520px; overflow: hidden; padding-top: 4px; margin-top: -4px;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent); }
+@media (min-width: 960px) { .demo-stack { height: 486px; } }
 .demo-card { position: relative; overflow: hidden; background: var(--surface); color: var(--ink); border: 2.5px solid var(--ink); border-radius: 20px; padding: 14px 16px; display: grid; gap: 4px; }
 .demo-card::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 6px; border-radius: 0 6px 6px 0; background: #CFC8F5; }
 .demo-card--worth_a_look::before { background: var(--good); }
