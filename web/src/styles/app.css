@@ -40,13 +40,15 @@ a { color: var(--pop); text-underline-offset: 3px; text-decoration-thickness: 2p
 
 .tabbar {
   position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 6px; /* one row, however many tabs */
   background: var(--ink); border-radius: 24px; z-index: 10;
 }
 .tabbar a {
   display: grid; place-items: center; gap: 2px; min-height: 54px; padding: 6px 4px;
   color: #CFC8F5; text-decoration: none; font-weight: 800; font-size: 0.8125rem; border-radius: 18px; text-align: center;
+  line-height: 1.15; overflow-wrap: anywhere;
 }
+@media (max-width: 380px) { .tabbar a { font-size: 0.72rem; padding: 6px 2px; } }
 .tabbar a svg, .side-nav a svg { width: 22px; height: 22px; flex: none; }
 .tabbar a[aria-current="page"] { background: var(--paper); color: var(--ink); }
 .tabbar a:focus-visible, .side a:focus-visible { outline-color: var(--sticker); }

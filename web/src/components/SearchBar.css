@@ -28,3 +28,9 @@
   .switch-menu { animation: switch-in var(--stamp-in) ease-out; }
   @keyframes switch-in { from { transform: translateY(-4px); opacity: 0; } }
 }
+/* Phones: the menu spans the Watching bar instead of hanging off one button, so it can't leave the screen. */
+@media (max-width: 959px) {
+  .searchbar { position: relative; }
+  .switch-wrap { position: static; }
+  .switch-menu { left: 8px; right: 8px; width: auto; min-width: 0; max-width: none; top: auto; margin-top: 8px; }
+}
