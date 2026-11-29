@@ -73,6 +73,7 @@ function LiveDemo() {
     if (reduced) return;
     let stop = false;
     let t1: number, t2: number;
+    let paused: number | null = null; // the step to play when the tab is visible again
     const run = (n: number) => {
       setCount(n);
       setChecked(false);
@@ -82,11 +83,24 @@ function LiveDemo() {
         const item = DEMO[(n - 1) % DEMO.length];
         setTally((t) => ({ checked: t.checked + 1, nixed: t.nixed + (item.label === "nixed" ? 1 : 0) }));
       }, CHECK_MS);
-      t2 = window.setTimeout(() => !stop && !document.hidden && run(n + 1), STEP_MS);
+      // A hidden tab pauses the loop; it picks up again when the tab is visible (below).
+      t2 = window.setTimeout(() => {
+        if (stop) return;
+        if (document.hidden) paused = n + 1;
+        else run(n + 1);
+      }, STEP_MS);
     };
+    const onVisible = () => {
+      if (document.hidden || paused == null || stop) return;
+      const n = paused;
+      paused = null;
+      run(n);
+    };
+    document.addEventListener("visibilitychange", onVisible);
     run(3);
     return () => {
       stop = true;
+      document.removeEventListener("visibilitychange", onVisible);
       clearTimeout(t1);
       clearTimeout(t2);
     };
