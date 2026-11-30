@@ -1,5 +1,7 @@
 # Nix
 
+**Live demo: [nix-b6way.sprites.app](https://nix-b6way.sprites.app/)**
+
 Nix is an AI rental agent for renters in Lagos. You tell it what you are looking for in plain words. It watches rental listing sites for you, checks every new listing for signs of a scam, and sends only the places worth a look to your feed and inbox.
 
 ## The problem
